@@ -3,19 +3,22 @@
 Mixin 声明使用 [TC39 装饰器提案](https://github.com/tc39/proposal-decorators/blob/a81149ffa1253601329b64542123ac52f839d139/README.md) 的类和类元素语法、普通 ESM import。**装饰器只是本库静态读取的标记，不执行 Stage 3 运行时过程。** 导出的标记函数具备保留类/方法类型的标准装饰器签名；误把 Mixin 声明作为运行时程序执行时直接说明用错入口，不做自动织入或动态登记。TS 独立类型检查使用标准装饰器模式，不用 legacy、参数装饰器或 `emitDecoratorMetadata`。
 
 ```ts
-import { At, Inject, Mixin, Shadow, type InjectionContext } from 'mixin-js'
+import { At, Inject, Mixin, Return, Shadow, type InjectionContext, type ReturnSignal } from 'mixin-js'
 
 @Mixin({ module: 'game/counter.js', class: 'Counter' })
 class CounterMixin {
   @Shadow({ target: '#count', kind: 'field' })
   count!: number
 
-  @Inject({ method: 'tick', at: At('HEAD'), cancellable: true })
-  beforeTick(ctx: InjectionContext<number>) {
-    if (ctx.args[0] === 0) ctx.setReturnValue(this.count)
+  @Inject({ method: 'tick', at: At('HEAD') })
+  beforeTick(ctx: InjectionContext): void | ReturnSignal<number> {
+    if (ctx.args[0] === 0) return Return(this.count)
+    return
   }
 }
 ```
+
+此例的目标 `tick` 返回数值。返回类型表达处理函数可以继续，也可以用带数值的信号结束目标；不是给装饰器配置开关。上下文只读。`Return` 的导入绑定、允许位置和异步约束见 [返回控制信号](injectors.md#inject-的控制流)。
 
 - 每个源码可包含多个具名 `@Mixin` 类；其顶层只含 import、Mixin 类声明（允许具名导出）及 TS 可擦除类型。类无父类、构造器、static block 或初始化副作用。除规则成员外不能在类体添加未声明角色的成员。Mixin 用于编译，不由应用运行时 import。
 - 标记以 import 的实际绑定识别：支持从 `mixin-js` 的具名导入/别名；拒绝重绑定、namespace 访问、凭名字猜测、混用其它装饰器或多个规则装饰同一成员。`At(...)` 只允许嵌在规则参数中且同样按导入绑定识别。

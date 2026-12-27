@@ -47,9 +47,9 @@ if (result.errors.some(error => error.severity === 'Error')) throw new Error('�
 
 `loadMixins` 对每份已读取的源码调用一次 `oxc-transformer` 0.2.5 的 `transform(id, code, { sourceType: 'module', plugins })`，由 `id` 推断 JS/TS 语法。所有分析在本次调用的 JS 插件内完成，不调用已移除的独立 `parse`、`analyze` 或 `generate`。
 
-1. **提取**：第一个 JS 回调从原始 `program` 和 `semantic` 验证 DSL 的具名导入绑定、选项和声明形态，保存规则身份及原始坐标。返回剥除本库标记的 Program，保留处理函数和供后续分析的声明结构。
+1. **提取**：第一个 JS 回调从原始 `program` 和 `semantic` 验证 DSL 的具名导入绑定、选项、声明形态及 [`Return` 的直接返回用法](injectors.md#直接返回与适用位置)，保存规则身份及原始坐标。剥离装饰器时保留处理函数和 `Return` 值导入，供后续分析。
 2. **擦除**：只对 TS 来源安排 `oxc_transform_typescript()`，处理可擦除类型；不运行装饰器 lowering，不执行任何 Mixin 定义。JS 来源直接进入下一阶段。
-3. **捕获**：最后一个 JS 回调读取当前 Program 及其新的 `semantic`，用声明身份定位去类型的处理函数、作用域和实际引用的值导入；旧快照 ID 不能跨阶段使用。待 `transform` 成功且无 `Error` 诊断后提交该条目。解析失败、语义分析或插件报告 `Error`、插件抛错、codegen 失败或缺失捕获结果时，向调用方报告加载错误并附可用的源位置，不返回部分集合。
+3. **捕获**：最后一个 JS 回调读取当前 Program 及其新的 `semantic`，用声明身份定位去类型的处理函数、作用域、信号位置和实际引用的导入；区分信号标记与待迁移的普通值导入，不复用旧快照 ID。待 `transform` 成功且无 `Error` 诊断后提交该条目。解析失败、语义分析或插件报告 `Error`、插件抛错、codegen 失败或缺失捕获结果时，向调用方报告加载错误并附可用的源位置，不返回部分集合。
 
 成功时 Oxc 仍会为这个内部调用生成 `result.code`。加载器只使用规则、AST 和诊断，不交付或执行该字符串，不用重新解析生成的源码来取得语义。随后宿主对目标源码发起独立的 Oxc `transform`；这不增加 `mixin-js` 的公共变换入口。
 

@@ -1,6 +1,6 @@
 # 注入器、注入点与 JS 执行语义
 
-注入器共用 [`method`、静态性和声明规则](declarations.md)，每个选项含 `at: At(...)`、可选 `require` / `expect`；匹配和组合见 [织入](weaving.md)。没有返回信号对象或代码求值。所有列入规则在交付内，而非候选清单。
+注入器共用 [`method`、静态性和声明规则](declarations.md)，每个选项含 `at: At(...)`、可选 `require` / `expect`；匹配和组合见 [织入](weaving.md)。加载不求值源码。返回控制信号仅属于 `Inject`，其它规则的返回值按下表解释。
 
 ## 注入点
 
@@ -19,7 +19,7 @@
 
 | 装饰器 | 适用点与处理函数参数 | 结果与可观察顺序 |
 | --- | --- | --- |
-| `Inject` | `HEAD` / `RETURN` / `TAIL`；`INVOKE` 仅普通独立调用语句的前方。参数为一个 `InjectionContext`，可选 `cancellable`（默认 `false`）。 | 回调规则见下节。调用前注入在 callee/实参求值前；不加提前返回分支。 |
+| `Inject` | `HEAD` / `RETURN` / `TAIL`；`INVOKE` 仅普通独立调用语句的前方。传入一个只读 `InjectionContext`。 | 仅在适用点消费处理函数直接返回的信号，见下节。调用前注入在 callee/实参求值前，只观察，不支持返回信号。 |
 | `Redirect` | `INVOKE`；同步处理函数接收 `{ receiver, callee, args }`。 | 原 receiver、callee（含 getter）与实参各求值一次，顺序原样，然后用处理函数结果替代调用结果。不调用原 callee，也不先检查其可调用性；bare callee 的 receiver 为 `undefined`。 |
 | `ModifyArg` | `INVOKE`；选项 `index` 是非负安全整数，在每个选中的调用处必须已有该实参；同步处理函数接收旧值。 | 正常 callee/receiver 解析不变；所选原参数求值后立刻取处理函数返回值，再求后续参数。这是自定义 JS 语义，不模拟 JVM 操作数栈。 |
 | `ModifyArgs` | `INVOKE`；无 spread；同步处理函数接收已求值的位置参数数组，只读视图。 | callee 解析一次，原实参全部按序求值一次，再由处理函数返回同长度数组；读返回元素形成新数组并转交原调用，receiver 不变。不返回数组/长度不符抛 `TypeError`，不调用原 callee。 |
@@ -30,8 +30,33 @@
 
 ## Inject 的控制流
 
-- `InjectionContext<T = unknown>` 提供 `args: readonly unknown[]`（函数入体时从实际 `arguments` 取浅快照；缺参不补进数组，默认值不改写已传值，目标体随后重赋 `arguments` 属性不影响快照）、`returnValue: T | undefined`（在 `RETURN` 为已求值的原返回值，其他点为 `undefined`）、`cancel()`、`setReturnValue(value: T)`。每次回调有独立的 args 浅拷贝与控制状态；普通 `return` 只结束处理函数。类的 `this` 来自目标，`ctx` 不代替成员绑定。派生构造器可在其直接 `super()` 前捕获 `arguments`，但这一步不读 `this` 也不执行回调。
-- `cancellable: true` 仅能用在非构造器的 `HEAD` / `RETURN` / `TAIL`。`cancel()` 停止剩余同点回调和之后的目标路径：在 `RETURN` 保留已求值返回值，其他点返回 `undefined`。`setReturnValue(value)` 取消并改用该值，即使显式传 `undefined`；同一次回调内最近的 `setReturnValue` 有效，之后的 `cancel()` 不清空它。不可取消或回调结束后调用控制方法抛可定位的 `TypeError`；上下文不传给下一回调。
-- 同步目标仅允许同步 `Inject` 方法。async 目标可运行同步处理函数（不引入 `await`）；显式 async 处理函数在原点顺次 await，取消在它正常完成后检查。同步声明返回一个普通值（包括 Promise）仍不是信号，不被 await；后来试图使用过期控制能力仍失败。异常或拒绝沿目标的原 `try/catch/finally` 传播，取消不盖住异常；`RETURN` 对 async 原返回值不擅自多 await。
-- 生成 `RETURN` 替代块时先存一次原返回值，再按既定顺序调用，最后在原控制层 `return`。`try` 中的回调在其 `finally` 前执行，`finally` 可按原 JS 规则替代返回；`finally` 的另一个显式 return 是另一个点。不将 `RETURN` 解释成 Promise settle 或函数完成回调。
-- 构造器只能 `HEAD` 观察、不能取消。基类在 directive 之后；派生类仅当 directive 后第一条可执行语句是唯一的直接 `super(...)` 表达式语句，且没有 TS 参数属性时，才在该语句之后注入。其它构造器形态、表达式注入器作用于构造器，以及生成器/异步生成器目标或处理函数都须在变换期拒绝，不改变对象初始化、生成器协议或函数的 async 标记。
+### 只读输入与处理函数返回类型
+
+```ts
+export interface InjectionContext {
+  readonly args: readonly unknown[]
+  readonly returnValue: unknown
+}
+
+declare const returnSignal: unique symbol
+export type ReturnSignal<T> = { readonly [returnSignal]: true; readonly value: T }
+export declare function Return(): ReturnSignal<void>
+export declare function Return<T>(value: T): ReturnSignal<T>
+```
+
+- `args` 是目标入体时实际 `arguments` 的浅快照：缺参不补位，默认值不写进快照，随后改写 `arguments` 不影响它。每个回调获得独立浅拷贝。`returnValue` 在 `RETURN` 为已求值的原返回值（未额外 await），其它位置为 `undefined`；需要读取具体类型时在处理函数内收窄。类的 `this` 仍来自目标。派生构造器可在直接 `super()` 前捕获 `arguments`，但此时不读取 `this` 也不运行回调。
+- 是否可能发出信号以及载荷类型，都在处理函数的返回类型中表达：只观察可用 `void`，可能提前返回可用 `void | ReturnSignal<T>`，异步写为 `Promise<void | ReturnSignal<T>>`。允许省略注解并由 TypeScript 推断；已有目标签名时，可用 `ReturnType<...>`（异步载荷用 `Awaited<ReturnType<...>>`）复用类型。原来的 `cancellable` 是非法选项，`InjectionContext` 不再有泛型或控制方法。
+- `T` 描述替换目标返回值的载荷，不给上下文的原值重新标注类型。普通 TS 类型检查验证处理函数注解与返回表达式的相容性；织入器不用 TS 项目类型检查器，不承诺跨文件推导或验证全部可赋值关系。类型注解本身不触发目标返回；纯 JS 和无注解 TS 同样支持按下述源码形式发出信号。
+
+### 直接返回与适用位置
+
+- 仅接受当前 `@Inject` 处理函数里的 `return Return()` 或 `return Return(value)`（可带括号；值表达式按 JS 规则求值一次）。按来自 `mixin-js` 的实际具名导入绑定识别 `Return` 与别名，其他同名函数仍是普通调用。不接受多实参、spread、optional call、`return await Return(...)`、把信号存入变量或交给 helper，也不允许在嵌套函数、闭包、回调或其它规则里使用。发现非法用法在加载期报 `DECLARATION`，保留用法位置，不留运行时兜底。
+- 信号仅适用于非构造器的 `HEAD` / `RETURN` / `TAIL`。`Return()` 结束无值目标：setter、显式 `void` / `undefined`（async 为 `Promise<void>` / `Promise<undefined>`），或没有返回注解且原函数没有带表达式的 `return`；不扫描嵌套函数。`Return(value)` 结束允许返回该值的目标并交付该值，显式 `Return(undefined)` 仍是带参形式，不表示保留原值。无信号才保留原路径和原返回值。
+- 织入时检查能从目标源码确认的冲突：无值目标用 `Return()`；有值目标不接受 `Return()`；显式 `never` / `Promise<never>` 不能接受信号；明确不相容的载荷（如目标注解 `number`、信号表达式为字符串字面量）应报错。不能仅凭复杂 TS 类型注解推定无值；载荷一般可赋值关系由调用方遵循目标返回契约。信号位于不支持的点、目标形态或 async 组合时，报 `UNSUPPORTED`，附声明和目标位置。
+
+### 求值与传播
+
+- 普通返回值（包括 `false`、`undefined`、类似信号的对象）只结束处理函数，不影响随后的目标路径。生成代码仅把已验证的直接 `Return` 调用降为当前回调局部的私有信号载体，并用本次调用产生的身份辨认真正返回的载体，不探测普通值的属性或真假。处理函数正常完成后才消费信号；若其 `finally` 改成普通返回或抛错，先前构造的信号不生效。信号不外泄，产物不保留这些 `Return` 调用，不为信号引入运行时导入或挂载。
+- 按优先级运行同点处理函数，在首个有效信号处停止余下处理函数，从目标所在的控制层级 `return`。显式 `RETURN` 先单次求值原返回表达式；若没有信号，仍交付原结果。有信号则换成载荷或无值返回；目标原有 `try/finally` 仍可覆盖结果。`finally` 中的另一条显式 `return` 是另一注入点，不把 `RETURN` 当作 Promise settle。
+- 同步目标仅允许同步处理函数。async 目标使用返回信号时要求处理函数声明为 `async`；仅观察的处理函数可同步或异步。同步处理函数的普通返回不额外 await；异步处理函数在原注入点按顺序 await，正常完成后再判断信号。目标保持原 Promise 返回协议；不为读取原值而额外 await，异常或拒绝沿目标原有 `try/catch/finally` 传播。
+- 构造器依旧只支持 `HEAD` 观察。基类在 directive 之后；派生类仅当 directive 后第一条可执行语句是唯一的直接 `super(...)` 表达式语句，且没有 TS 参数属性时，才在该语句之后执行回调。其它构造器形态、表达式注入器作用于构造器，以及生成器/异步生成器目标或处理函数都在变换期拒绝。

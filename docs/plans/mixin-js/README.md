@@ -12,12 +12,13 @@
 | R4 | “Mixin采用配置文件加载 Mixin 类,mixin-js则提供加载函数和oxc-transformer插件来加载”：由调用代码提供源码清单；提供显式 `loadMixins` 和可由清单直接创建的 Oxc 插件。Java 的配置文件不移植为必需输入。 |
 | R5 | `docs/mixin-js-planning-baseline` “只能做参考,不能照搬”：读取并对照其机制与风险，重新定范围、接口及验收。 |
 | R6 | “编写计划过程中全程无人参与”：由执行代理定技术默认值、写计划、自检；无需访谈、人工审批节点或另行转换计划。限制的是本次规划，不替用户授权实现或发布。 |
+| R7 | 后续修订：将上下文控制返回改为参考分支的返回控制信号。用注入处理函数的返回类型表达是否返回信号及其载荷类型，替代 `cancellable` 和 `InjectionContext` 的泛型。 |
 
 遵循当前 [AGENTS.md](../../../AGENTS.md) 的 registry 依赖、工具链、公开导出、配套文档与验证约束。当前工作仅写 `docs/plans/mixin-js/`。
 
 ## 交付范围
 
-- **注入**：完整交付 [注入器矩阵](design/injectors.md) 中的 `Inject`（入口、显式返回、自然结尾、独立调用前）、`Redirect`、`ModifyArg`、`ModifyArgs`、`ModifyVariable`、`ModifyConstant`；实现严格匹配、确定性组合、回调取消与返回值、同步和异步目标的明确契约。以命名类及其成员为主；也支持具名顶层函数声明。
+- **注入**：完整交付 [注入器矩阵](design/injectors.md) 中的 `Inject`（入口、显式返回、自然结尾、独立调用前）、`Redirect`、`ModifyArg`、`ModifyArgs`、`ModifyVariable`、`ModifyConstant`；实现严格匹配、确定性组合，以及同步和异步目标的 [返回控制信号](design/injectors.md#inject-的控制流)。以命名类及其成员为主；也支持具名顶层函数声明。
 - **成员**：完整交付 [成员规则](design/members.md) 的 `Shadow`、`Unique`、`Overwrite`、`Accessor`、`Invoker`；明确私有名称、静态性和冲突。这里的 ‘JS 版’ 指这些源码级行为，不是 Java 指令、重载描述符、refmap、任意类加载器或 MixinExtras 的移植。
 - **整合**：同一加载模块和同一织入模块覆盖两种加载用法；Node.js 与具备 WASM threads 的浏览器在编译环境里可用。支持原生 Oxc 结果及其单输入映射能力。发布准备覆盖 ESM 包、类型、示例、诊断和可安装 tarball。
 - **明确不适用**：不扫描配置文件或目录，不运行 Mixin 声明求取元数据，不自动读取目标、不提供自己的 `transform()`、热修补、Node loader、bundler 专用插件。选择器只覆盖文档定义的源码形状，不承诺任意 AST 谓词、JVM `@At` 语法逐项对应、TypeScript 类型名匹配或未定义的生成器注入协议。语法、平台与映射限制在相应设计中可验证。
@@ -31,7 +32,7 @@
 | 基础 | [P01 Oxc 与包基座](tasks/01-foundation.md) | 无 | 锁定 `oxc-transformer@0.2.5`，核验公开流水线、AST/TS 擦除、产物与浏览器能力 |
 | 入口 | [P02 声明与加载](tasks/02-loading.md) | P01 | Stage 3 形态声明、静态检查、不可变加载集合、工厂的两种用法 |
 | 织入 | [P03 选择与绑定](tasks/03-weaving.md) | P01、P02 | 单模块匹配、冲突规划、词法迁移、导入重基与原子提交 |
-| 规则 | [P04 回调注入](tasks/04-inject.md) | P03 | `Inject` 四类注入点、取消及控制流 |
+| 规则 | [P04 回调注入](tasks/04-inject.md) | P03 | `Inject` 四类注入点、返回控制信号及控制流 |
 | 规则 | [P05 表达式注入器](tasks/05-operations.md) | P03 | 调用重定向、参数、局部变量及常量修改 |
 | 规则 | [P06 成员规则](tasks/06-members.md) | P03 | 声明绑定、私有辅助方法、覆盖及桥接 |
 | 收口 | [P07 集成验证和可安装交付](tasks/07-delivery.md) | P02–P06 | Node/Web 实测、两种用法等价、文档与打包验收 |

@@ -9,6 +9,7 @@
 | R3 类似 Mixin 的装饰器注入器 | [P02](tasks/02-loading.md)、[P04](tasks/04-inject.md)、[P05](tasks/05-operations.md)、[P06](tasks/06-members.md) | [A03](#a03-声明和加载)、[A05](#a05-回调注入与时序)、[A06](#a06-表达式注入器与求值顺序)、[A07](#a07-成员规则与真实私有名) |
 | R4 加载函数与原生插件 | [P02](tasks/02-loading.md)、[P03](tasks/03-weaving.md)、[P07](tasks/07-delivery.md) | [A01](#a01-完整用户链路)、[A03](#a03-声明和加载)、[A09](#a09-真实平台构建与分发) |
 | R5 参考而非照搬、R6 无人参与规划 | [架构取舍](design/architecture.md)、[P07](tasks/07-delivery.md) | [A08](#a08-独立规划与范围核对) |
+| R7 函数返回类型与直接返回信号 | [P02](tasks/02-loading.md)、[P04](tasks/04-inject.md)、[P07](tasks/07-delivery.md) | [A03](#a03-声明和加载)、[A05](#a05-回调注入与时序)、[A09](#a09-真实平台构建与分发) |
 
 ## A01 完整用户链路
 
@@ -24,13 +25,17 @@
 
 用 TS Mixin 额外核对首段插件能读取标记及原始位置、末段插件只看到去类型的处理函数并能解析实际值 import。把该片段合入 JS 目标后仍引用正确的导入，不出现 Mixin 标记或类型节点；声明生成的字符串不交付、不执行。
 
+检查 TS 可显式声明 `void | ReturnSignal<T>`（async 用 `Promise<...>`）或推断处理函数的返回类型；载荷与处理函数注解不相容或显式 `void` 却返回信号时，TS 类型检查失败。确认 `InjectionContext` 无泛型、没有控制方法，`cancellable` 被拒绝。`Return` 的具名导入别名能通过加载；存储信号、跨嵌套函数、在非 `Inject` 规则使用及其它非直接形式须在加载阶段报告信号位置。无类型注解的 JS 示例同样能加载和发出有效信号。
+
 ## A04 选择、绑定与组合
 
 核对精确模块、静态/实例/访问器、顶层函数，验证多点 default、`ordinal: 0`、`expect` 超/少、零匹配可选与歧义未被吞。优先级并列用来源顺序，与重复运行、并发复用无关。混入跨目录相对 import、同名 alias/局部/未解析全局与具名/namespace 引用；比对原 bind 与产物结果，验证闭包、越根、目标遮蔽及重复编辑诊断。失败 fixture 对比原 Program 未被本插件改动，结果不存在部分注入；JS 字符坐标用包含代理对的输入直接定位。
 
 ## A05 回调注入与时序
 
-用日志证明 HEAD 在参数初始化之后；`ctx.args` 的缺参与默认、返回表达式单次求值、RETURN 与 TAIL 区别、调用前观察以及嵌套函数 return 不误选。同步/async 分别执行：栈内异常与 Promise 拒绝传播、async 回调顺序、早停后同点后续回调不运行、普通返回忽略、`cancel()` 与 `setReturnValue(undefined)` 区别、过期/不可取消用法失败。加入原 `try/finally`，验证 finally 保有原控制权；在基类和合法派生 `super()` 后能访问 receiver，对不确定派生构造器、错误 async 配对、generator 和不合法调用位置变换失败。
+- 用日志证明 HEAD 在参数初始化之后；核对 `ctx.args` 的缺参与默认、只读 `ctx.returnValue` 的原值、返回表达式单次求值、RETURN 与 TAIL 的区别、调用前观察以及内层函数 return 不误选。
+- 对无值目标执行 `Return()`；对带值目标执行 `Return(value)` 及允许 `undefined` 时的 `Return(undefined)`。确认首个有效信号跳过同点后续回调，从当前目标路径返回；不发信号的 `return false`、相似对象或其他同名函数的返回不改变目标行为，不读取普通返回值属性。RETURN 替换时，原表达式仍先求值一次；无信号仍保留原结果。产物不导入 `mixin-js`。
+- 执行同步/异步观察与异步返回信号，检查 Promise 返回、顺序与拒绝传播。用两个用例分别验证：处理函数的 `finally` 改成普通返回时目标继续；目标的 `finally` 仍可覆盖信号给出的返回值。在基类和合法派生 `super()` 后观察 receiver；对信号不适用的构造器、调用前观察、无值/有值类型冲突、不确定构造器形态、错误 async 配对和生成器，在变换期诊断。
 
 ## A06 表达式注入器与求值顺序
 

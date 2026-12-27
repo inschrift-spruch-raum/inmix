@@ -1,8 +1,8 @@
 # P07 — 跨入口集成、格式检查与可安装产物
 
-**需求**：R1–R6；**依赖**：P02–P06。 [架构](../design/architecture.md) 确认依据和兼容范围；[加载](../design/loading.md) 确认真实 usage；以 [整体验收](../acceptance.md) 为唯一交付门槛。
+**需求**：R1–R7；**依赖**：P02–P06。 [架构](../design/architecture.md) 确认依据和兼容范围；[加载](../design/loading.md) 确认真实 usage；以 [整体验收](../acceptance.md) 为唯一交付门槛。
 
-- 用同一清单分别显式加载、快捷工厂构造插件，处理多个 JS/TS 目标和不相关文件；确认 `targetModules` 覆盖、按任一入口产物行为一致，与其它 Oxc passes 串行相容。对只想要一个注入点的用户给最短使用示例；示范至少一个修改调用参数和一个成员场景。
+- 用同一清单分别显式加载、快捷工厂构造插件，处理多个 JS/TS 目标和不相关文件；确认 `targetModules` 覆盖、按任一入口产物行为一致，与其它 Oxc passes 串行相容。给出最短注入示例，展示处理函数返回类型与 `return Return(value)`，另示范至少一个修改调用参数和一个成员场景。
 - 在 Node.js（22.19 以上的 22.x 与 24）及真实受控 Chromium 消费**本包**，验证实际 `file:` 与 Web Fetch、CORS 失败与 isolation 失败分别定位；浏览器 bundle 不引用本库 Node 内置模块。对同一 fixture 验证 code、公开声明、正常/失败诊断与原 target 的 source map，包含 TS 擦除和合成节点坐标限制。浏览器证据用临时宿主，非维持另一个工具链。
 - 改双语 README、公开 JSDoc、源代码/测试布局中的过时模板文字及包元数据；按 [术语计划](../design/glossary.md) 合并定稿词汇。记录完整支持矩阵、运行端限制、未适用形态报错和显式依赖。删除 greeting 说明和自有占位测试，既有规范、许可证和锁定工具链保留。
 - 按现有 `pnpm` 脚本执行格式、类型感知 lint、测试和构建，应用全项目测试预算。用现有工作流的打包途径产出 tarball，核对 `exports`、`main`、`types`、两种 README、许可证和实际文件。全新隔离消费项目安装 tarball 和约定版本 peer，不从 workspace link 或 src 辅助；编译真实 TS 消费者并在 Node/Web 导入，证据在 [A09](../acceptance.md#a09-真实平台构建与分发)。
