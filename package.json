@@ -1,12 +1,11 @@
 {
-  "name": "template",
-  "description": "Self-contained TypeScript library template with a pinned toolchain",
+  "name": "mixin-js",
+  "description": "Declarative Mixin weaving for JavaScript and TypeScript with oxc-transformer",
   "keywords": [
-    "library-template",
-    "oxlint",
-    "tsdown",
-    "typescript",
-    "vitest"
+    "mixin",
+    "decorators",
+    "oxc-transformer",
+    "typescript"
   ],
   "license": "BSD-3-Clause",
   "private": true,
@@ -21,7 +20,8 @@
   },
   "files": [
     "lib",
-    "README.md"
+    "README.md",
+    "README.zh.md"
   ],
   "exports": {
     ".": {
@@ -40,9 +40,13 @@
     "lint:fix": "oxlint --config .oxlintrc.json --type-check --deny-warnings --fix src tests",
     "test": "vitest run"
   },
+  "peerDependencies": {
+    "oxc-transformer": "0.2.5"
+  },
   "devDependencies": {
     "@tsconfig/node24": "^24.0.5",
     "@types/node": "^22.20.0",
+    "oxc-transformer": "0.2.5",
     "oxfmt": "0.64.0",
     "oxlint": "1.76.0",
     "oxlint-tsgolint": "7.0.2001",

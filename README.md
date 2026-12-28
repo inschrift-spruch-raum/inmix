@@ -1,109 +1,187 @@
-# template
+# mixin-js
 
-English | [中文](README.zh.md)
+[简体中文](README.zh.md)
 
-A self-contained TypeScript library template with a pinned toolchain. Everything the repository needs — compiler settings, static-analysis configuration, test runner, build pipeline, CI workflows, and contributor rules — lives inside this directory, and every development input resolves from this repository root.
+Weave declarative changes into JavaScript or TypeScript ESM before it runs. Write a separate decorated Mixin class, load its **source text**, and pass the resulting plugin to `oxc-transformer`. The target files are not modified. The host supplies source I/O, resolves imports, and decides what to do with the output.
 
-The toolchain and the conventions are the deliverable. The sample library is one placeholder module, so nothing incidental gets copied along with it.
+## Getting started
 
-## Repository layout
-
-```text
-.
-├── .github/workflows/
-│   ├── ci.yml                    # Install, lint, test, and build on every change
-│   └── release.yml               # Build and publish the packed tarball to a GitHub Release
-├── src/
-│   ├── README.md                 # Growth rules for source modules
-│   └── index.ts                  # The whole sample library: GREETING and greet()
-├── tests/
-│   ├── README.md                 # Test and snapshot conventions
-│   ├── index.test.ts             # Sample suite for the placeholder module
-│   └── snapshots/
-│       └── README.md             # Optional product-visible fixture contract
-├── .gitignore                    # Generated artifact exclusions
-├── .oxfmtrc.json                 # Formatter configuration
-├── .oxlintrc.json                # Type-aware Oxlint configuration
-├── AGENTS.md                     # Repository-local contributor rules
-├── LICENSE                       # Template license
-├── README.md                     # Repository and usage contract
-├── package.json                  # Exports, scripts, pinned dev toolchain
-├── pnpm-lock.yaml                # Reproducible registry dependency graph
-├── pnpm-workspace.yaml           # Package-manager policy
-├── tsconfig.json                 # Compiler and type-aware lint project
-├── tsdown.config.ts              # Direct source-to-runtime/declaration build
-└── vitest.config.ts              # Test runner configuration
-```
-
-## Quick start
-
-Run every command from this directory:
+Use `mixin-js` with its exact peer, `oxc-transformer@0.2.5`. The library is ESM-only and supports Node.js 22.19+ on the 22.x line, Node.js 24+, and cross-origin-isolated browsers with threaded WebAssembly. The examples use standard TypeScript decorators, not `experimentalDecorators`.
 
 ```sh
-pnpm install
-pnpm run fmt:check
-pnpm run lint
-pnpm test
-pnpm run build
+pnpm add mixin-js oxc-transformer@0.2.5
 ```
 
-`lint` runs Oxlint with type-aware analysis and denies warnings for `src` and `tests`. `build` compiles `src/` into ready-to-pack ESM JavaScript and declarations under `lib/`; it does not run an install-time lifecycle build. Extra arguments pass through to tsdown, so `pnpm run build --sourcemap` emits source maps for local debugging while the default build emits none.
-
-## The sample module
-
-`src/index.ts` exports one constant and one function:
+Write a declaration in `rules/counter.mixin.ts`; do not import this file at runtime:
 
 ```ts
-import { GREETING, greet } from 'template'
+import { At, Inject, Mixin, Return, Shadow } from 'mixin-js'
+import type { InjectionContext, ReturnSignal } from 'mixin-js'
 
-greet()   // 'hello world'
-GREETING  // 'hello world'
+@Mixin({ module: 'game/counter.js', class: 'Counter' })
+class CounterMixin {
+  @Shadow({ target: '#count', kind: 'field' })
+  count!: number
+
+  @Inject({ method: 'tick', at: At('HEAD') })
+  beforeTick(ctx: InjectionContext): void | ReturnSignal<number> {
+    if (ctx.args[0] === 0) return Return(this.count)
+  }
+}
 ```
 
-Replace it with the library you actually want. Delete the placeholder when the first real module lands.
+The target, `game/counter.js`, is ordinary input:
 
-## How to grow
+```js
+export class Counter {
+  #count = 5
+  tick(delta) {
+    return this.#count + delta + 1
+  }
+}
+```
 
-- one module per capability: `src/<feature>.ts`, or `src/<feature>/` once a capability needs several files;
-- with more than one module, reduce `src/index.ts` to a pure re-export barrel — no logic, no side effects, no default export;
-- consumer-facing options get their own `src/config.ts` owner instead of living as implementation constants;
-- process, clock, transport, and storage access belong behind a small interface, so a test replaces it instead of mocking globals;
-- failures get a small `Error` subclass so callers can catch them precisely;
-- optional state is `undefined`; the library never uses `null` as a sentinel;
-- every published module needs one tsdown entry and one `exports` entry in `package.json`.
+### Node.js: explicit loading or a shortcut
 
-## Create your library
+```ts
+import { readFile } from 'node:fs/promises'
+import { createMixinPlugin, loadMixins } from 'mixin-js'
+import { transform } from 'oxc-transformer'
 
-1. Rename the package in `package.json` and update `description` and `keywords`.
-2. Replace `src/index.ts` and the sample suite in `tests/index.test.ts`.
-3. Keep the `exports` map, the `main` and `types` fields, and the tsdown entry map in step with the modules you publish.
-4. Update `README.md`, `README.zh.md`, `AGENTS.md`, and `LICENSE`.
-5. Set `private` to `false` only when the published dependencies and artifacts are ready.
+const sources = [{
+  id: 'rules/counter.mixin.ts',
+  url: new URL('./rules/counter.mixin.ts', import.meta.url),
+}]
 
-Keep the toolchain files as they are. `.oxlintrc.json` is the contract: fix code instead of relaxing rules, and prefer editing over adding an `oxlint-disable` directive, because warnings are denied.
+async function read(url: URL, signal?: AbortSignal): Promise<string> {
+  if (url.protocol !== 'file:') throw new TypeError('Local declarations only')
+  return readFile(url, { encoding: 'utf8', ...(signal && { signal }) })
+}
 
-## CI
+const loaded = await loadMixins(sources, { read })
+const plugin = createMixinPlugin(loaded)
+// Equivalent: const plugin = await createMixinPlugin({ sources, read })
 
-Two GitHub Actions workflows ship with the template:
+const target = new URL('./game/counter.js', import.meta.url)
+const result = await transform('game/counter.js', await read(target), {
+  sourceType: 'module',
+  plugins: [plugin],
+  codegen: { sourcemap: true },
+})
+if (result.errors.some(({ severity }) => severity === 'Error')) {
+  throw new Error(result.errors.map(({ message }) => message).join('\n'))
+}
+// The host can now save result.code and optional result.map.
+```
 
-- `.github/workflows/ci.yml` — every push to `main` and every pull request: install with the frozen lockfile, Oxlint, tests, and build.
-- `.github/workflows/release.yml` — every push to `main`: the same checks, then `pnpm pack` into `dist/pkg.tgz` and publish that tarball to the GitHub Release tagged `v<version>` from `package.json`. Bump the version to cut a new release; re-pushing the same version refreshes that release's artifact.
+Use `{ id, code }` for in-memory declarations. Use `{ id, url }` with an explicit `SourceReader` for other sources. IDs are exact, case-sensitive, project-relative POSIX paths ending in `.js`, `.mjs`, `.ts` or `.mts`; they are not filesystem or URL identities. The reader controls which URLs may be opened. An optional `AbortSignal` is forwarded to the reader and checked around asynchronous work. `loaded.targetModules` is frozen: compare it with the filenames your build actually transformed. An unrelated filename is left unchanged.
 
-Both workflows read the pnpm version from `packageManager` in `package.json`, so keep that field in sync with the toolchain you actually use.
+### Browser: fetch and build
 
-## Distribution checks
+```ts
+import { createMixinPlugin } from 'mixin-js'
+import { transform } from 'oxc-transformer'
 
-Before publishing, build and inspect the final archive:
+async function read(url: URL, signal?: AbortSignal): Promise<string> {
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new TypeError('Expected HTTP(S) source URLs')
+  }
+  const response = await fetch(url, {
+    credentials: 'omit', redirect: 'error', ...(signal && { signal }),
+  })
+  if (!response.ok) throw new Error(`Source response: ${response.status}`)
+  return response.text()
+}
+
+const declarationURL = new URL('./rules/counter.mixin.ts', location.href)
+const targetURL = new URL('./game/counter.js', location.href)
+const plugin = await createMixinPlugin({
+  sources: [{ id: 'rules/counter.mixin.ts', url: declarationURL }], read,
+})
+const result = await transform('game/counter.js', await read(targetURL), {
+  sourceType: 'module', plugins: [plugin],
+})
+if (result.errors.some(({ severity }) => severity === 'Error')) {
+  throw new Error(result.errors.map(({ message }) => message).join('\n'))
+}
+```
+
+For a `.ts` target, also import `oxc_transform_typescript` from `oxc-transformer` and use `plugins: [plugin, oxc_transform_typescript()]`.
+
+Use a bundler that serves Oxc’s WebAssembly and worker assets. Serve the app over HTTPS or localhost and send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Check `crossOriginIsolated` and `SharedArrayBuffer`. CORS/HTTP errors from fetching a declaration pass through the reader; missing isolation or WASM/worker assets is a separate host setup failure. This library does not sandbox the generated program. Only run output from trusted inputs.
+
+## Rules and source matching
+
+Class targets use an ordinary method name, `'#private'`, or `{ name, kind, static }`; `kind` defaults to `method` and can also be `get` or `set`. A named top-level function target uses `@Mixin({ module, function: 'name' })` with static rule methods that omit `method`. `priority` defaults to `1000`; ties keep manifest, class and member order.
+
+| Rule | Supported source and handler contract |
+| --- | --- |
+| `Inject` | `HEAD` after directives and parameters, explicit `RETURN`, natural `TAIL`, or `INVOKE` before an independent call statement. Receives a shallow read-only `InjectionContext`. |
+| `Redirect` | `INVOKE`; a synchronous handler receives `{ receiver, callee, args }` after the original receiver, callee and arguments are evaluated, and replaces the call. |
+| `ModifyArg` | `INVOKE`; a synchronous handler replaces the existing argument at zero-based `index` before later arguments evaluate. |
+| `ModifyArgs` | `INVOKE`; a synchronous handler receives the read-only argument array and must return an array of the original length. The original receiver is retained. |
+| `ModifyVariable` | `LOCAL`; synchronously replaces a named `let`/`const` initializer (`INIT`) or a plain assignment to a local `let` (`ASSIGN`). |
+| `ModifyConstant` | `CONSTANT`; synchronously replaces a string, finite number (including `-0`), Boolean or `null` in a value position. |
+| `Shadow` / `Unique` | Bind an existing field or method, or add an isolated true private helper. Access to `this.member` from a handler must resolve to one of these declarations. |
+| `Overwrite` | Replace an ordinary method body, keeping the signature, decorators and original directives. It cannot overlap other edits of the body. |
+| `Accessor` / `Invoker` | Implement an empty public method to read/write a declared field or forward a named rest parameter to an existing method. |
+
+For example, `@ModifyArg({ method: 'emit', at: At('INVOKE', { callee: { receiver: 'this', member: 'send' } }), index: 0 })` on `adjust(value: number) { return value + 1 }` changes the first argument to `this.send`. An empty method `readCount() {}` with `@Accessor({ field: '#count', mode: 'get' })` exposes the actual private field, without changing the field itself.
+
+`Overwrite` requires the same async/static flags and the same simple parameter names in order; it neither rewrites the outer signature nor covers a constructor or accessor. Bridges and `Shadow` resolve explicitly declared fields or methods, not inherited or dynamic members. Writing a TypeScript `readonly` field is rejected. Add bridge types in the consuming project if callers need to type-check against the woven class.
+
+Call selectors distinguish `{ from, name }` (named/default import), `{ function }` (module-level function), `{ global }` (unbound bare name), and `{ receiver: 'this' | 'globalThis', member }`. Optional, computed, direct `eval`, `super` and dynamic calls are not matched. Expression call rewrites reject spread arguments; an independent-call `Inject` can observe a call with spread. Generators and anonymous/class-expression targets are not supported. A derived constructor permits only observational `HEAD` after an initial direct `super()` with no parameter properties; an ordinary constructor also only permits observational `HEAD`.
+
+`Return()` and `Return(value)` are compile-time markers only in a direct `Inject` handler `return` at `HEAD`, `RETURN`, or `TAIL`. The former is for a no-value target; the latter replaces a value. An async target needs an async handler for control returns. A synchronous target cannot use an async handler. Ordinary handler return values do not stop the target. `ctx.args` snapshots actual entry arguments, `ctx.returnValue` is the original value at an explicit return (not awaited), and `ctx.locals` holds independently captured values, never writable bindings.
+
+### Slice, point ID, capture, and runtime globals
+
+```ts
+import { At, Inject, Mixin, Slice } from 'mixin-js'
+import type { InjectionContext } from 'mixin-js'
+
+@Mixin({ module: 'game/work.js', class: 'Worker', globals: ['trace'] })
+class TraceMixin {
+  @Slice({
+    id: 'work',
+    from: At('INVOKE', { callee: { function: 'begin' } }),
+    to: At('INVOKE', { callee: { function: 'end' } }),
+  })
+  @Inject({
+    method: 'run',
+    at: [
+      At('INVOKE', { callee: { function: 'check' }, id: 'check', slice: 'work', ordinal: 0 }),
+      At('RETURN', { id: 'exit' }),
+    ],
+    locals: { current: 'total' }, require: 2, expect: 2,
+  })
+  observe(ctx: InjectionContext): void {
+    trace(ctx.pointId, ctx.locals.current)
+  }
+}
+```
+
+This selects the first `check()` between `begin()` and `end()`, then separately observes a `return`. Slices are inclusive source ranges, not execution paths; bounds must match uniquely. `ordinal` is applied after range filtering. `require` is a minimum (default `1`), `expect` an exact total per rule; `require: 0` does not excuse malformed bounds, unsafe captures, or edit conflicts. `ctx.pointId` names the selector (one selector can match multiple positions). Each captured `total` must resolve to a definitely initialized binding of the target function. A return observes the value of `total` after evaluating its return expression.
+
+Provide `trace` at **target runtime** and, for standalone TypeScript checks, declare its type. The build does not read or register these runtime values. A name shadowed by the target is a binding error rather than an implicit capture.
+
+The default allowlist for bare handler references is `globalThis`, `undefined`, `NaN`, `Infinity`, `Boolean`, `Number`, `String`, `Object`, `Array`, `Math`, `JSON`, `Promise`, `Symbol`, `Error`, `TypeError`, `console`. List other bare names in `globals` or use an explicit object access such as `globalThis.trace(...)`. Bare calls and global-object method calls keep their own JavaScript receivers.
+
+### Diagnostics and output
+
+Check the result’s Oxc `errors`, and catch load or transformation failures. A `MixinError` (possibly under an Oxc rejection’s `cause`) contains `issues` with stable codes, source locations and, where available, target/related locations, rule and point/slice IDs. Offsets are zero-based, half-open UTF-16 ranges. Matched modules are woven atomically. Supply the plugin before Oxc passes that lower TypeScript, decorators or target syntax. The native Oxc source map describes the target only; generated code has synthetic spans and no Mixin source mapping.
+
+Mixin modules are not executed at load time. Only supported declarations and erasable types are allowed. Live ESM value imports used by handlers are migrated (with relative paths rebased), not resolved by this library. No directory discovery, runtime loader, JSX, CJS, legacy decorators, or Java bytecode/configuration compatibility is provided.
+
+## Development
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm run fmt:check
 pnpm run lint
 pnpm test
 pnpm run build
 pnpm pack --dry-run --json
 ```
 
-The packed archive must contain every runtime and declaration file named by `main`, `types`, `exports`, and `files`. Consumers install the ready-made `lib/` output; no `prepare` script runs on install.
-
-## Testing guidance
-
-The sample suite in `tests/index.test.ts` shows the conventions: named test functions, `expect.hasAssertions()` first, an explicit timeout, and source imports through `#src/<name>`. Add `tests/<feature>.test.ts` as the library grows, and introduce `tests/harness.ts` only when several suites need the same composed setup. Stable, product-visible expected output belongs under `tests/snapshots/`.
+The product source is the single [entry module](src/index.ts). The repository also includes the [implementation plan](docs/plans/mixin-js/README.md) and [acceptance checklist](docs/plans/mixin-js/acceptance.md).
