@@ -10,10 +10,16 @@
 | R4 加载函数与原生插件 | [P02](tasks/02-loading.md)、[P03](tasks/03-weaving.md)、[P07](tasks/07-delivery.md) | [A01](#a01-完整用户链路)、[A03](#a03-声明和加载)、[A09](#a09-真实平台构建与分发) |
 | R5 参考而非照搬、R6 无人参与规划 | [架构取舍](design/architecture.md)、[P07](tasks/07-delivery.md) | [A08](#a08-独立规划与范围核对) |
 | R7 函数返回类型与直接返回信号 | [P02](tasks/02-loading.md)、[P04](tasks/04-inject.md)、[P07](tasks/07-delivery.md) | [A03](#a03-声明和加载)、[A05](#a05-回调注入与时序)、[A09](#a09-真实平台构建与分发) |
+| R8 局部变量捕获 | [P02](tasks/02-loading.md)、[P03](tasks/03-weaving.md)、[P04](tasks/04-inject.md)、[P07](tasks/07-delivery.md) | [A11](#a11-局部变量捕获)、[A01](#a01-完整用户链路) |
+| R9 注入点 ID | [P02](tasks/02-loading.md)、[P03](tasks/03-weaving.md)、[P04](tasks/04-inject.md)、[P05](tasks/05-operations.md) | [A10](#a10-注入点-id-与切片搜索) |
+| R10 `@Slice` 搜索范围 | [P02](tasks/02-loading.md)、[P03](tasks/03-weaving.md)、[P05](tasks/05-operations.md)、[P07](tasks/07-delivery.md) | [A10](#a10-注入点-id-与切片搜索)、[A01](#a01-完整用户链路) |
+| R11 运行时全局变量与函数 | [P02](tasks/02-loading.md)、[P03](tasks/03-weaving.md)、[P05](tasks/05-operations.md)、[P07](tasks/07-delivery.md) | [A12](#a12-运行时全局变量与函数)、[A01](#a01-完整用户链路) |
 
 ## A01 完整用户链路
 
 同一编译调用使用内存或授权读取的独立 Mixin 模块，为 `game/counter.js` 与另一 TS 文件提供规则，相邻有同名但不同模块的类。使用 [两种工厂用法](design/loading.md) 分别对同一输入调用原生 Oxc `transform`，完整覆盖 `targetModules`，确认代码、诊断和可观察结果等价。组合一个观察回调、一个参数或调用改写及一个成员绑定；再跑未列入模块的文件，结果仅受宿主 Oxc 的正常解析/生成影响。产物由独立宿主运行，目标模块不依赖 Mixin 文件、`mixin-js`、运行时 registry、hook 或执行器；显式迁移的一般 ESM 依赖仍可解析。
+
+将 [切片与局部捕获示例](design/declarations.md#切片注入点-id-与局部捕获) 分别经两种入口运行：只有所选的 `checkpoint` 和 `RETURN` 调用全局 `traceTick`，点 ID 和局部值完全相同；未选路径及目标原返回值不变。已有 `Return(value)` 提前返回案例仍须通过。
 
 ## A02 指定依赖与失败边界
 
@@ -47,7 +53,7 @@
 
 ## A08 独立规划与范围核对
 
-对照 [原始需求](README.md#原始需求与约束) 和 [独立取舍](design/architecture.md#与参考基线不同的决定)，不是照抄历史 scope/ADR，也不是用某一个 HEAD 例子代替完整注入器矩阵。路线图每项设计有归属任务与行为验证，不需用户逐项决策或审批；规划完成时只新增计划文档，不执行依赖安装、产品改动或发布。
+对照 [原始需求](README.md#原始需求与约束) 和 [独立取舍](design/architecture.md#与参考基线不同的决定)，不是照抄历史 scope/ADR，也不是用某一个 HEAD 例子代替完整注入器矩阵。路线图每项设计有归属任务与行为验证，不需用户逐项决策或审批；规划完成时只新增或修订计划文档，不执行依赖安装、产品改动或发布。
 
 ## A09 真实平台、构建与分发
 
@@ -64,4 +70,22 @@
   pnpm pack --pack-destination dist
   ```
 
-- 在干净消费者中安装生产 tarball 和 Oxc peer，检查根 ESM 导出、类型、LICENSE 与双语 README，不发生 build-on-install，不依赖原仓库 `src`。运行前述成品案例，核对测试有效行统计（理想 ≤15%，硬上限 30%）和双语说明、JSDoc 实际一致。交付本地可安装 artifact 与证据；不将 GitHub release 或 npm 上架当作规划授权。
+- 在干净消费者中安装生产 tarball 和 Oxc peer，检查根 ESM 导出（包括 `Slice`）、`InjectionContext` 和装饰器选项类型、LICENSE 与双语 README，不发生 build-on-install，不依赖原仓库 `src`。运行前述成品案例，核对测试有效行统计（理想 ≤15%，硬上限 30%）和双语说明、JSDoc 实际一致。交付本地可安装 artifact 与证据；不将 GitHub release 或 npm 上架当作规划授权。
+
+## A10 注入点 ID 与切片搜索
+
+- 用单个 `Inject` 的多条 `At` 验证回调收到各自的 `ctx.pointId`，同一选择器多命中共享 ID，未命名得到 `undefined`；不同规则复用 ID 合法。重复 ID、空 `at` 数组、无依附规则的 `@Slice`、未知或重复切片 ID 在加载期拒绝。
+- 准备切片前、内、后的同形调用，检查具名、默认和无切片路径、起止边界包含，以及省略边界和边界自己的 `ordinal`。验证范围内 `ordinal: 0` 命中的是范围内第一个，而不是全函数第一个；两条选择器的命中按整规则 `require` / `expect` 计数。用 `ModifyArg` 再验证同一搜索过程也用于表达式改写。
+- 对无匹配或多匹配边界、逆序区间、两条 `At` 选择同一点、范围内同名局部绑定歧义，验证变换抛出可定位的错误，无部分产物。核对点 ID、切片 ID、边界或关联位置；`require: 0` 只允许最终零命中，不吞已使用的坏边界。
+
+## A11 局部变量捕获
+
+- 同时检查 `ctx.args` 和 `ctx.locals`：默认参数或重新赋值之后，局部捕获得到当前参数绑定而不是传入的原实参。用内外层同名局部、解构、循环每次迭代、`catch` 和函数级 `var`，验证实际读取的绑定与值（合法未赋值的 `var` 是 `undefined`）。
+- 验证 `RETURN` 的 `return ++total` 只求值一次，回调看到递增后的 `total`；独立 `INVOKE` 前的回调看到原实参求值之前的值。回调只获得浅快照，不写回目标绑定；并发或重复执行时各激活的快照不混用。
+- 对 `HEAD` 读取未初始化的 `let`、同名内层 TDZ、跨 `switch` 入口绕过初始化、超出块作用域及企图捕获模块/全局名称，变换期报 `BINDING` 并列出实际命中位置和捕获名。即使 `require: 0` 也不能交付部分代码。
+
+## A12 运行时全局变量与函数
+
+- 在 Node 和受控浏览器分别用隔离宿主提供全局配置值及函数。构建时让这些名字不存在或不同，确认编译不取值、不调用；转换后改变全局值和函数，再执行产物，确认读写与调用使用目标当前环境，不需要注入函数注册表。核对 `globalThis.fn()` 的 receiver、裸 `fn()` 的 receiver 和缺失名称的原生行为；在浏览器另用传统脚本声明的全局 `let` 区分裸变量和 `globalThis` 属性。
+- 用目标中同名参数/局部/导入排除误匹配；对未声明的裸自由名称或迁移后会被目标同名绑定截获的引用，核对 `BINDING` 及两侧位置，不静默改成对象属性。
+- 分别用 `{ global: 'fn' }` 和 `{ receiver: 'globalThis', member: 'fn' }` 命中裸调用和显式全局对象调用；核对同名模块函数不被选中。配合 `Redirect` 或 `ModifyArgs` 执行输出，验证 receiver、callee getter 和实参按规则原顺序各求值一次。
