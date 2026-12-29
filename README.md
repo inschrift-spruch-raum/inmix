@@ -184,4 +184,4 @@ pnpm run build
 pnpm pack --dry-run --json
 ```
 
-The product source is the single [entry module](src/index.ts). The repository also includes the [implementation plan](docs/plans/mixin-js/README.md) and [acceptance checklist](docs/plans/mixin-js/acceptance.md).
+`src/index.ts` is the only published entry. For internal module ownership, see `src/README.md` in the repository. The original specification and the split plan are under `docs/plans/`.

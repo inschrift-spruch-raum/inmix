@@ -182,4 +182,4 @@ pnpm run build
 pnpm pack --dry-run --json
 ```
 
-产品实现只在[单一入口](src/index.ts)。完整规则和验收范围见[实施计划](docs/plans/mixin-js/README.md)与[验收清单](docs/plans/mixin-js/acceptance.md)。
+`src/index.ts` 仍是唯一发布入口，不提供内部模块的子路径。模块职责见仓库内的 `src/README.md`，原始规范和拆分计划见 `docs/plans/`。
