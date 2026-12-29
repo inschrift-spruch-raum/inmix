@@ -175,6 +175,8 @@ Mixin modules are not executed at load time. Only supported declarations and era
 
 ## Development
 
+For runnable Node.js and Web demos, follow `examples/README.md` in the repository. Both demos compare the same program before and after weaving.
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm run fmt:check

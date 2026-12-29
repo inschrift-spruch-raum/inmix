@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Counter weaving · mixin-js</title>
+    <style>
+      body {
+        margin: 0 auto;
+        max-width: 58rem;
+        padding: 2rem 1rem;
+        font:
+          1rem/1.6 system-ui,
+          sans-serif;
+        color-scheme: light dark;
+      }
+      h1,
+      h2 {
+        line-height: 1.2;
+      }
+      button {
+        font: inherit;
+        padding: 0.4rem 0.8rem;
+        cursor: pointer;
+      }
+      #status {
+        white-space: pre-wrap;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      td,
+      th {
+        padding: 0.35rem 1rem;
+        text-align: left;
+        border-bottom: 1px solid GrayText;
+      }
+      .code {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+      }
+      pre {
+        margin: 0;
+        padding: 1rem;
+        overflow: auto;
+        border: 1px solid GrayText;
+        border-radius: 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Weave a counter in your browser</h1>
+      <p
+        >Load two TypeScript sources as text, weave a Mixin with Oxc, and run
+        the generated JavaScript.</p
+      >
+      <button id="run" type="button">Compile and run</button>
+      <p id="status" role="status"></p>
+      <section id="results" hidden aria-labelledby="results-heading">
+        <h2 id="results-heading">Results</h2>
+        <p
+          >Each column starts with a new counter at 5. The calls in each column
+          run in order.</p
+        >
+        <table>
+          <thead>
+            <tr
+              ><th scope="col">Call</th><th scope="col">Original</th
+              ><th scope="col">Woven</th></tr
+            >
+          </thead>
+          <tbody>
+            <tr
+              ><th scope="row"><code>tick(0)</code></th
+              ><td id="original-zero"></td><td id="woven-zero"></td
+            ></tr>
+            <tr
+              ><th scope="row"><code>tick(2)</code></th
+              ><td id="original-two"></td><td id="woven-two"></td
+            ></tr>
+          </tbody>
+        </table>
+        <div class="code">
+          <div
+            ><h2>Original TypeScript</h2
+            >><pre><code id="target-code"></code></pre>
+          </div>
+          <div
+            ><h2>Woven JavaScript</h2>><pre><code id="woven-code"></code></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.mjs"></script>
+  </body>
+</html>

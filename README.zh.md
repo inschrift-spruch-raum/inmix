@@ -173,6 +173,8 @@ class TraceMixin {
 
 ## 开发
 
+仓库内的 `examples/README.md` 提供可运行的 Node.js 和 Web 示例。两个宿主会对比同一程序织入前后的结果。
+
 ```sh
 pnpm install --frozen-lockfile
 pnpm run fmt:check
