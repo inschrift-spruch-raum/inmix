@@ -19,7 +19,7 @@ import type {
   PreparedHandler,
   Signal,
 } from '#src/declarations/model'
-import type { ErrorSite, MixinLocation } from '#src/diagnostics'
+import type { ErrorSite, InmixLocation } from '#src/diagnostics'
 import { fail } from '#src/diagnostics'
 import type { ConstantValue } from '#src/markers'
 
@@ -90,7 +90,7 @@ function capturedLocals(
         at: undefined,
         details: {
           capture: name,
-          ...((): { related?: never } | { related: MixinLocation[] } => {
+          ...((): { related?: never } | { related: InmixLocation[] } => {
             if (candidate === undefined) {
               return {}
             }

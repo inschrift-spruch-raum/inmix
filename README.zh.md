@@ -1,25 +1,27 @@
-# mixin-js
+# inmix
 
 [English](README.md)
 
-在 JavaScript 或 TypeScript ESM 执行前织入声明式修改。不必改目标文件：在独立文件里写带装饰器的 Mixin 类，把**源码文本**交给加载器，再把插件交给 `oxc-transformer`。宿主负责读取源码、解析依赖和处理产物。
+在 JavaScript 或 TypeScript ESM 执行前织入声明式修改。不必改目标文件：在独立文件里写带装饰器的 Inmix 类，把**源码文本**交给加载器，再把插件交给 `oxc-transformer`。宿主负责读取源码、解析依赖和处理产物。
 
 ## 开始使用
 
 本库只提供 ESM，配套 `oxc-transformer@0.2.5`。支持 Node.js 22.19 及后续 22.x、Node.js 24+，以及具备跨源隔离与 WebAssembly threads 的浏览器。声明采用标准 TypeScript 装饰器，不启用 `experimentalDecorators`。
 
+在 npm 注册表可获取 `inmix` 后，使用以下命令安装：
+
 ```sh
-pnpm add mixin-js oxc-transformer@0.2.5
+pnpm add inmix oxc-transformer@0.2.5
 ```
 
-在 `rules/counter.mixin.ts` 声明以下规则，不要在运行时直接 import 该文件：
+在 `rules/counter.inmix.ts` 声明以下规则，不要在运行时直接 import 该文件：
 
 ```ts
-import { At, Inject, Mixin, Return, Shadow } from 'mixin-js'
-import type { InjectionContext, ReturnSignal } from 'mixin-js'
+import { At, Inject, Inmix, Return, Shadow } from 'inmix'
+import type { InjectionContext, ReturnSignal } from 'inmix'
 
-@Mixin({ module: 'game/counter.js', class: 'Counter' })
-class CounterMixin {
+@Inmix({ module: 'game/counter.js', class: 'Counter' })
+class CounterInmix {
   @Shadow({ target: '#count', kind: 'field' })
   count!: number
 
@@ -45,12 +47,12 @@ export class Counter {
 
 ```ts
 import { readFile } from 'node:fs/promises'
-import { createMixinPlugin, loadMixins } from 'mixin-js'
+import { createInmixPlugin, loadInmixes } from 'inmix'
 import { transform } from 'oxc-transformer'
 
 const sources = [{
-  id: 'rules/counter.mixin.ts',
-  url: new URL('./rules/counter.mixin.ts', import.meta.url),
+  id: 'rules/counter.inmix.ts',
+  url: new URL('./rules/counter.inmix.ts', import.meta.url),
 }]
 
 async function read(url: URL, signal?: AbortSignal): Promise<string> {
@@ -58,9 +60,9 @@ async function read(url: URL, signal?: AbortSignal): Promise<string> {
   return readFile(url, { encoding: 'utf8', ...(signal && { signal }) })
 }
 
-const loaded = await loadMixins(sources, { read })
-const plugin = createMixinPlugin(loaded)
-// 等价：const plugin = await createMixinPlugin({ sources, read })
+const loaded = await loadInmixes(sources, { read })
+const plugin = createInmixPlugin(loaded)
+// 等价：const plugin = await createInmixPlugin({ sources, read })
 
 const target = new URL('./game/counter.js', import.meta.url)
 const result = await transform('game/counter.js', await read(target), {
@@ -77,7 +79,7 @@ if (result.errors.some(({ severity }) => severity === 'Error')) {
 ### 浏览器：Fetch 和构建
 
 ```ts
-import { createMixinPlugin } from 'mixin-js'
+import { createInmixPlugin } from 'inmix'
 import { transform } from 'oxc-transformer'
 
 async function read(url: URL, signal?: AbortSignal): Promise<string> {
@@ -91,10 +93,10 @@ async function read(url: URL, signal?: AbortSignal): Promise<string> {
   return response.text()
 }
 
-const declarationURL = new URL('./rules/counter.mixin.ts', location.href)
+const declarationURL = new URL('./rules/counter.inmix.ts', location.href)
 const targetURL = new URL('./game/counter.js', location.href)
-const plugin = await createMixinPlugin({
-  sources: [{ id: 'rules/counter.mixin.ts', url: declarationURL }], read,
+const plugin = await createInmixPlugin({
+  sources: [{ id: 'rules/counter.inmix.ts', url: declarationURL }], read,
 })
 const result = await transform('game/counter.js', await read(targetURL), {
   sourceType: 'module', plugins: [plugin],
@@ -110,7 +112,7 @@ if (result.errors.some(({ severity }) => severity === 'Error')) {
 
 ## 规则和匹配范围
 
-类目标的 `method` 可以是实例方法名、带 `#` 的私有方法名，或 `{ name, kind, static }`；`kind` 默认 `method`，也可选择 `get` / `set`。用 `@Mixin({ module, function: 'name' })` 选择具名顶层函数时，处理方法必须声明 `static`，并省略 `method`。优先级 `priority` 默认为 `1000`；同优先级按清单、类及成员原有顺序应用。
+类目标的 `method` 可以是实例方法名、带 `#` 的私有方法名，或 `{ name, kind, static }`；`kind` 默认 `method`，也可选择 `get` / `set`。用 `@Inmix({ module, function: 'name' })` 选择具名顶层函数时，处理方法必须声明 `static`，并省略 `method`。优先级 `priority` 默认为 `1000`；同优先级按清单、类及成员原有顺序应用。
 
 | 规则 | 注入点和处理函数契约 |
 | --- | --- |
@@ -135,11 +137,11 @@ if (result.errors.some(({ severity }) => severity === 'Error')) {
 ### 切片、注入点 ID、局部捕获和运行时全局
 
 ```ts
-import { At, Inject, Mixin, Slice } from 'mixin-js'
-import type { InjectionContext } from 'mixin-js'
+import { At, Inject, Inmix, Slice } from 'inmix'
+import type { InjectionContext } from 'inmix'
 
-@Mixin({ module: 'game/work.js', class: 'Worker', globals: ['trace'] })
-class TraceMixin {
+@Inmix({ module: 'game/work.js', class: 'Worker', globals: ['trace'] })
+class TraceInmix {
   @Slice({
     id: 'work',
     from: At('INVOKE', { callee: { function: 'begin' } }),
@@ -167,7 +169,7 @@ class TraceMixin {
 
 ### 结果与诊断
 
-检查 Oxc 的 `errors`，并捕获加载或织入失败。`MixinError`（织入时可能在 Oxc 错误的 `cause` 中）通过 `issues` 提供稳定代码、源位置，以及可用的目标位置、规则、点 ID、切片 ID 和关联位置。位置是零基、半开的 UTF-16 区间。匹配模块原子提交；插件应放在 TypeScript、装饰器和目标语法 lowering 之前。可选的 Oxc source map 只映射目标文本，合成节点不伪造 Mixin 源位置。
+检查 Oxc 的 `errors`，并捕获加载或织入失败。`InmixError`（织入时可能在 Oxc 错误的 `cause` 中）通过 `issues` 提供稳定代码、源位置，以及可用的目标位置、规则、点 ID、切片 ID 和关联位置。位置是零基、半开的 UTF-16 区间。匹配模块原子提交；插件应放在 TypeScript、装饰器和目标语法 lowering 之前。可选的 Oxc source map 只映射目标文本，合成节点不伪造 Inmix 源位置。
 
 加载不执行声明。只支持规定的声明语法和可擦除类型；处理函数实际使用的 ESM 值导入会迁移并重基相对路径，解析依赖仍由宿主负责。不提供目录发现、运行时 loader、JSX、CJS、legacy 装饰器或 Java 字节码/配置兼容。
 

@@ -14,12 +14,12 @@ import {
   methodMember,
   namedKey,
 } from '#src/ast/syntax'
-import { MixinError, checked, fail, range } from '#src/diagnostics'
-import type { ErrorSite, MixinIssue } from '#src/diagnostics'
+import { InmixError, checked, fail, range } from '#src/diagnostics'
+import type { ErrorSite, InmixIssue } from '#src/diagnostics'
 import { MARKER_MODULE } from '#src/markers'
 
 import { scanHandler } from './handlers.ts'
-import type { MixinDeclaration, Rule } from './model.ts'
+import type { InmixDeclaration, Rule } from './model.ts'
 import { validModule } from './model.ts'
 import { makeDeclarationReader } from './points.ts'
 import { decodeRule } from './rules.ts'
@@ -44,11 +44,11 @@ function declaredGlobals(
   return globals
 }
 
-function decodeMixin(
+function decodeInmix(
   node: Class,
   site: ErrorSite,
   bindings: BindingsSnapshot,
-): MixinDeclaration {
+): InmixDeclaration {
   const reader = makeDeclarationReader(site, bindings)
   const [decorator] = node.decorators
   if (
@@ -59,13 +59,13 @@ function decodeMixin(
     || node.decorators.length !== SINGLE_ENTRY
   ) {
     return reader.bad(
-      'Expected a named Mixin class with one decorator and no superclass.',
+      'Expected a named Inmix class with one decorator and no superclass.',
       node,
     )
   }
   const mark = reader.marker(decorator.expression)
-  if (mark.name !== 'Mixin' || mark.args.length !== SINGLE_ENTRY) {
-    return reader.bad('Expected exactly one @Mixin(options).', decorator)
+  if (mark.name !== 'Inmix' || mark.args.length !== SINGLE_ENTRY) {
+    return reader.bad('Expected exactly one @Inmix(options).', decorator)
   }
   const options = reader.options(mark.args[FIRST_INDEX], [
     'module',
@@ -83,7 +83,7 @@ function decodeMixin(
   }
   if (options.has('class') === options.has('function')) {
     return reader.bad(
-      'Mixin must target exactly one named class or function.',
+      'Inmix must target exactly one named class or function.',
       node,
     )
   }
@@ -102,14 +102,14 @@ function decodeMixin(
     reader.integer(options.get('priority'), 'priority', false)
     ?? DEFAULT_PRIORITY
   const keys = new Set<string>()
-  const issues: MixinIssue[] = []
+  const issues: InmixIssue[] = []
   const rules: Rule[] = []
   for (const member of node.body.body) {
     const rule = checked(issues, () => {
       const decoded = decodeRule(reader, member, target)
       const key = `${decoded.static}:${decoded.name}`
       if (keys.has(key)) {
-        return reader.bad(`Duplicate Mixin member ${decoded.name}.`, member)
+        return reader.bad(`Duplicate Inmix member ${decoded.name}.`, member)
       }
       keys.add(key)
       return decoded
@@ -119,10 +119,10 @@ function decodeMixin(
     }
   }
   if (issues.length > EMPTY_COUNT) {
-    throw new MixinError(issues)
+    throw new InmixError(issues)
   }
   if (rules.length === EMPTY_COUNT) {
-    return reader.bad('Mixin class contains no rules.', node)
+    return reader.bad('Inmix class contains no rules.', node)
   }
   return {
     source: { ...site.source, range: range(node) },
@@ -135,7 +135,7 @@ function decodeMixin(
   }
 }
 
-function verifyMixinImport(
+function verifyInmixImport(
   reader: DeclarationReader,
   node: ImportDeclaration,
 ): void {
@@ -147,19 +147,19 @@ function verifyMixinImport(
     || exists(node.phase)
     || node.specifiers.some((spec) => spec.type !== 'ImportSpecifier')
   ) {
-    reader.bad('mixin-js markers require ordinary named imports.', node)
+    reader.bad('inmix markers require ordinary named imports.', node)
   }
 }
 
 function captureClass(
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   node: Class,
   config: { bindings: BindingsSnapshot; validateOnly: boolean },
 ): void {
   const { bindings, validateOnly } = config
 
-  const issues: MixinIssue[] = []
-  for (const rule of mixin.rules) {
+  const issues: InmixIssue[] = []
+  for (const rule of inmix.rules) {
     if (!(rule.tag === 'Shadow')) {
       const member = node.body.body.find(
         (candidate) =>
@@ -168,13 +168,13 @@ function captureClass(
           && namedKey(candidate.key) === rule.name,
       )
       if (member === undefined) {
-        fail({ phase: 'load', source: mixin.source }, 'DECLARATION', {
+        fail({ phase: 'load', source: inmix.source }, 'DECLARATION', {
           message: 'A rule method did not survive declaration preparation.',
           at: rule.position,
         })
       }
       const prepared = checked(issues, () =>
-        scanHandler(mixin, rule, { member, bindings }),
+        scanHandler(inmix, rule, { member, bindings }),
       )
       if (!validateOnly && prepared !== undefined) {
         rule.handler = prepared
@@ -182,7 +182,7 @@ function captureClass(
     }
   }
   if (issues.length > EMPTY_COUNT) {
-    throw new MixinError(issues)
+    throw new InmixError(issues)
   }
 }
 
@@ -198,15 +198,15 @@ function stripDsl(node: Class): void {
 function collectModule(
   input: PluginInput,
   site: ErrorSite,
-): MixinDeclaration[] {
+): InmixDeclaration[] {
   const bindings = makeBindingsSnapshot(input.program, input.semantic)
   const reader = makeDeclarationReader(site, bindings)
-  const collected: MixinDeclaration[] = []
-  const issues: MixinIssue[] = []
+  const collected: InmixDeclaration[] = []
+  const issues: InmixIssue[] = []
   for (const item of input.program.body) {
     checked(issues, () => {
       if (item.type === 'ImportDeclaration') {
-        verifyMixinImport(reader, item)
+        verifyInmixImport(reader, item)
         return
       }
       if (
@@ -227,45 +227,45 @@ function collectModule(
         || item.type === 'ExportDefaultDeclaration'
       ) {
         reader.bad(
-          'Mixin modules may only contain imports, named Mixin classes, and erasable type declarations.',
+          'Inmix modules may only contain imports, named Inmix classes, and erasable type declarations.',
           item,
         )
         return
       }
-      const mixin = decodeMixin(node, site, bindings)
-      captureClass(mixin, node, { bindings, validateOnly: true })
+      const inmix = decodeInmix(node, site, bindings)
+      captureClass(inmix, node, { bindings, validateOnly: true })
       stripDsl(node)
-      collected.push(mixin)
+      collected.push(inmix)
     })
   }
   if (issues.length > EMPTY_COUNT) {
-    throw new MixinError(issues)
+    throw new InmixError(issues)
   }
   if (collected.length === EMPTY_COUNT) {
-    reader.bad('Source does not declare any Mixins.')
+    reader.bad('Source does not declare any Inmixes.')
   }
   return collected
 }
 
 function captureModule(
   input: PluginInput,
-  collected: readonly MixinDeclaration[],
+  collected: readonly InmixDeclaration[],
 ): void {
   const bindings = makeBindingsSnapshot(input.program, input.semantic)
   const classes = input.program.body.map(declaration)
-  for (const mixin of collected) {
+  for (const inmix of collected) {
     const node = classes.find(
       (item) =>
         item?.type === 'ClassDeclaration'
-        && item.id?.name === mixin.name
-        && item.start === mixin.source.range?.start,
+        && item.id?.name === inmix.name
+        && item.start === inmix.source.range?.start,
     )
     if (node?.type !== 'ClassDeclaration') {
-      fail({ phase: 'load', source: mixin.source }, 'DECLARATION', {
-        message: 'Mixin class did not survive declaration preparation.',
+      fail({ phase: 'load', source: inmix.source }, 'DECLARATION', {
+        message: 'Inmix class did not survive declaration preparation.',
       })
     }
-    captureClass(mixin, node, { bindings, validateOnly: false })
+    captureClass(inmix, node, { bindings, validateOnly: false })
   }
 }
 

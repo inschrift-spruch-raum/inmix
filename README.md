@@ -1,25 +1,27 @@
-# mixin-js
+# inmix
 
 [简体中文](README.zh.md)
 
-Weave declarative changes into JavaScript or TypeScript ESM before it runs. Write a separate decorated Mixin class, load its **source text**, and pass the resulting plugin to `oxc-transformer`. The target files are not modified. The host supplies source I/O, resolves imports, and decides what to do with the output.
+Weave declarative changes into JavaScript or TypeScript ESM before it runs. Write a separate decorated Inmix class, load its **source text**, and pass the resulting plugin to `oxc-transformer`. The target files are not modified. The host supplies source I/O, resolves imports, and decides what to do with the output.
 
 ## Getting started
 
-Use `mixin-js` with its exact peer, `oxc-transformer@0.2.5`. The library is ESM-only and supports Node.js 22.19+ on the 22.x line, Node.js 24+, and cross-origin-isolated browsers with threaded WebAssembly. The examples use standard TypeScript decorators, not `experimentalDecorators`.
+Use `inmix` with its exact peer, `oxc-transformer@0.2.5`. The library is ESM-only and supports Node.js 22.19+ on the 22.x line, Node.js 24+, and cross-origin-isolated browsers with threaded WebAssembly. The examples use standard TypeScript decorators, not `experimentalDecorators`.
+
+When `inmix` is available in your npm registry, install it with its peer:
 
 ```sh
-pnpm add mixin-js oxc-transformer@0.2.5
+pnpm add inmix oxc-transformer@0.2.5
 ```
 
-Write a declaration in `rules/counter.mixin.ts`; do not import this file at runtime:
+Write a declaration in `rules/counter.inmix.ts`; do not import this file at runtime:
 
 ```ts
-import { At, Inject, Mixin, Return, Shadow } from 'mixin-js'
-import type { InjectionContext, ReturnSignal } from 'mixin-js'
+import { At, Inject, Inmix, Return, Shadow } from 'inmix'
+import type { InjectionContext, ReturnSignal } from 'inmix'
 
-@Mixin({ module: 'game/counter.js', class: 'Counter' })
-class CounterMixin {
+@Inmix({ module: 'game/counter.js', class: 'Counter' })
+class CounterInmix {
   @Shadow({ target: '#count', kind: 'field' })
   count!: number
 
@@ -45,12 +47,12 @@ export class Counter {
 
 ```ts
 import { readFile } from 'node:fs/promises'
-import { createMixinPlugin, loadMixins } from 'mixin-js'
+import { createInmixPlugin, loadInmixes } from 'inmix'
 import { transform } from 'oxc-transformer'
 
 const sources = [{
-  id: 'rules/counter.mixin.ts',
-  url: new URL('./rules/counter.mixin.ts', import.meta.url),
+  id: 'rules/counter.inmix.ts',
+  url: new URL('./rules/counter.inmix.ts', import.meta.url),
 }]
 
 async function read(url: URL, signal?: AbortSignal): Promise<string> {
@@ -58,9 +60,9 @@ async function read(url: URL, signal?: AbortSignal): Promise<string> {
   return readFile(url, { encoding: 'utf8', ...(signal && { signal }) })
 }
 
-const loaded = await loadMixins(sources, { read })
-const plugin = createMixinPlugin(loaded)
-// Equivalent: const plugin = await createMixinPlugin({ sources, read })
+const loaded = await loadInmixes(sources, { read })
+const plugin = createInmixPlugin(loaded)
+// Equivalent: const plugin = await createInmixPlugin({ sources, read })
 
 const target = new URL('./game/counter.js', import.meta.url)
 const result = await transform('game/counter.js', await read(target), {
@@ -79,7 +81,7 @@ Use `{ id, code }` for in-memory declarations. Use `{ id, url }` with an explici
 ### Browser: fetch and build
 
 ```ts
-import { createMixinPlugin } from 'mixin-js'
+import { createInmixPlugin } from 'inmix'
 import { transform } from 'oxc-transformer'
 
 async function read(url: URL, signal?: AbortSignal): Promise<string> {
@@ -93,10 +95,10 @@ async function read(url: URL, signal?: AbortSignal): Promise<string> {
   return response.text()
 }
 
-const declarationURL = new URL('./rules/counter.mixin.ts', location.href)
+const declarationURL = new URL('./rules/counter.inmix.ts', location.href)
 const targetURL = new URL('./game/counter.js', location.href)
-const plugin = await createMixinPlugin({
-  sources: [{ id: 'rules/counter.mixin.ts', url: declarationURL }], read,
+const plugin = await createInmixPlugin({
+  sources: [{ id: 'rules/counter.inmix.ts', url: declarationURL }], read,
 })
 const result = await transform('game/counter.js', await read(targetURL), {
   sourceType: 'module', plugins: [plugin],
@@ -112,7 +114,7 @@ Use a bundler that serves Oxc’s WebAssembly and worker assets. Serve the app o
 
 ## Rules and source matching
 
-Class targets use an ordinary method name, `'#private'`, or `{ name, kind, static }`; `kind` defaults to `method` and can also be `get` or `set`. A named top-level function target uses `@Mixin({ module, function: 'name' })` with static rule methods that omit `method`. `priority` defaults to `1000`; ties keep manifest, class and member order.
+Class targets use an ordinary method name, `'#private'`, or `{ name, kind, static }`; `kind` defaults to `method` and can also be `get` or `set`. A named top-level function target uses `@Inmix({ module, function: 'name' })` with static rule methods that omit `method`. `priority` defaults to `1000`; ties keep manifest, class and member order.
 
 | Rule | Supported source and handler contract |
 | --- | --- |
@@ -137,11 +139,11 @@ Call selectors distinguish `{ from, name }` (named/default import), `{ function 
 ### Slice, point ID, capture, and runtime globals
 
 ```ts
-import { At, Inject, Mixin, Slice } from 'mixin-js'
-import type { InjectionContext } from 'mixin-js'
+import { At, Inject, Inmix, Slice } from 'inmix'
+import type { InjectionContext } from 'inmix'
 
-@Mixin({ module: 'game/work.js', class: 'Worker', globals: ['trace'] })
-class TraceMixin {
+@Inmix({ module: 'game/work.js', class: 'Worker', globals: ['trace'] })
+class TraceInmix {
   @Slice({
     id: 'work',
     from: At('INVOKE', { callee: { function: 'begin' } }),
@@ -169,9 +171,9 @@ The default allowlist for bare handler references is `globalThis`, `undefined`, 
 
 ### Diagnostics and output
 
-Check the result’s Oxc `errors`, and catch load or transformation failures. A `MixinError` (possibly under an Oxc rejection’s `cause`) contains `issues` with stable codes, source locations and, where available, target/related locations, rule and point/slice IDs. Offsets are zero-based, half-open UTF-16 ranges. Matched modules are woven atomically. Supply the plugin before Oxc passes that lower TypeScript, decorators or target syntax. The native Oxc source map describes the target only; generated code has synthetic spans and no Mixin source mapping.
+Check the result’s Oxc `errors`, and catch load or transformation failures. A `InmixError` (possibly under an Oxc rejection’s `cause`) contains `issues` with stable codes, source locations and, where available, target/related locations, rule and point/slice IDs. Offsets are zero-based, half-open UTF-16 ranges. Matched modules are woven atomically. Supply the plugin before Oxc passes that lower TypeScript, decorators or target syntax. The native Oxc source map describes the target only; generated code has synthetic spans and no Inmix source mapping.
 
-Mixin modules are not executed at load time. Only supported declarations and erasable types are allowed. Live ESM value imports used by handlers are migrated (with relative paths rebased), not resolved by this library. No directory discovery, runtime loader, JSX, CJS, legacy decorators, or Java bytecode/configuration compatibility is provided.
+Inmix modules are not executed at load time. Only supported declarations and erasable types are allowed. Live ESM value imports used by handlers are migrated (with relative paths rebased), not resolved by this library. No directory discovery, runtime loader, JSX, CJS, legacy decorators, or Java bytecode/configuration compatibility is provided.
 
 ## Development
 

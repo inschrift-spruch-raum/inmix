@@ -8,4 +8,4 @@ output of a small fixture. Imports of the library under development use
 Keep tests named, begin each with `expect.hasAssertions()`, use an explicit
 timeout, and keep assertions focused on observable output. The library is still
 unstable: failure and edge scenarios are checked with temporary probes against
-the [acceptance checklist](../docs/plans/mixin-js/acceptance.md).
+the [acceptance checklist](../docs/plans/inmix/acceptance.md).

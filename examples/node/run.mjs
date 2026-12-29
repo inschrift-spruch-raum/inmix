@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises'
 
-import { createMixinPlugin, loadMixins } from 'mixin-js'
+import { createInmixPlugin, loadInmixes } from 'inmix'
 import { oxc_transform_typescript, transform } from 'oxc-transformer'
 
-const ruleId = 'rules/counter.mixin.ts'
+const ruleId = 'rules/counter.inmix.ts'
 const targetId = 'game/counter.ts'
 const ruleURL = new URL('../shared/' + ruleId, import.meta.url)
 const targetURL = new URL('../shared/' + targetId, import.meta.url)
@@ -16,8 +16,8 @@ async function read(url, signal) {
   return readFile(url, { encoding: 'utf8', signal })
 }
 
-const loaded = await loadMixins([{ id: ruleId, url: ruleURL }], { read })
-const plugin = createMixinPlugin(loaded)
+const loaded = await loadInmixes([{ id: ruleId, url: ruleURL }], { read })
+const plugin = createInmixPlugin(loaded)
 const source = await read(targetURL)
 
 async function compile(plugins) {

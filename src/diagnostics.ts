@@ -1,6 +1,6 @@
 import type { Range } from 'oxc-transformer'
 
-type MixinIssueCode =
+type InmixIssueCode =
   | 'SOURCE'
   | 'DECLARATION'
   | 'TARGET'
@@ -9,19 +9,19 @@ type MixinIssueCode =
   | 'BINDING'
   | 'CONFLICT'
 
-interface MixinLocation {
+interface InmixLocation {
   readonly id: string
   readonly url?: string
   /** Zero-based, end-exclusive UTF-16 offsets in the named input. */
   readonly range?: Readonly<Range>
 }
 
-interface MixinIssue {
-  readonly code: MixinIssueCode
+interface InmixIssue {
+  readonly code: InmixIssueCode
   readonly phase: 'load' | 'weave'
   readonly message: string
-  readonly source: MixinLocation
-  readonly target?: MixinLocation
+  readonly source: InmixLocation
+  readonly target?: InmixLocation
   readonly rule?: string
   readonly pointId?: string
   readonly sliceId?: string
@@ -30,15 +30,15 @@ interface MixinIssue {
   readonly require?: number
   readonly expect?: number
   readonly actual?: number
-  readonly related?: readonly MixinLocation[]
+  readonly related?: readonly InmixLocation[]
 }
 
 /** A load or weave failure; Oxc may expose it through the rejection's `cause`. */
-class MixinError extends Error {
-  public override readonly name = 'MixinError'
-  public readonly issues: readonly MixinIssue[]
+class InmixError extends Error {
+  public override readonly name = 'InmixError'
+  public readonly issues: readonly InmixIssue[]
 
-  public constructor(issues: readonly MixinIssue[], options?: ErrorOptions) {
+  public constructor(issues: readonly InmixIssue[], options?: ErrorOptions) {
     super(
       issues
         .map((issue) => `${issue.code}: ${issue.source.id}: ${issue.message}`)
@@ -49,11 +49,11 @@ class MixinError extends Error {
   }
 }
 
-type IssueDetails = Omit<MixinIssue, 'code' | 'phase' | 'message' | 'source'>
+type IssueDetails = Omit<InmixIssue, 'code' | 'phase' | 'message' | 'source'>
 
 interface ErrorSite {
-  readonly source: MixinLocation
-  readonly phase: MixinIssue['phase']
+  readonly source: InmixLocation
+  readonly phase: InmixIssue['phase']
   readonly details?: IssueDetails
 }
 
@@ -63,7 +63,7 @@ function range({ start, end }: Range): Range {
 
 function fail(
   site: ErrorSite,
-  code: MixinIssueCode,
+  code: InmixIssueCode,
   config: {
     message: string
     at?: Range | undefined
@@ -72,13 +72,13 @@ function fail(
 ): never {
   const { message, at, details } = config
 
-  const source = ((): MixinLocation => {
+  const source = ((): InmixLocation => {
     if (at === undefined) {
       return site.source
     }
     return { ...site.source, range: range(at) }
   })()
-  throw new MixinError([
+  throw new InmixError([
     { code, phase: site.phase, message, source, ...site.details, ...details },
   ])
 }
@@ -86,13 +86,13 @@ function fail(
 type BadDeclaration = (message: string, node?: Range) => never
 
 function checked<Value>(
-  issues: MixinIssue[],
+  issues: InmixIssue[],
   action: () => Value,
 ): Value | undefined {
   try {
     return action()
   } catch (error) {
-    if (!(error instanceof MixinError)) {
+    if (!(error instanceof InmixError)) {
       throw error
     }
     issues.push(...error.issues)
@@ -116,10 +116,10 @@ export {
   type BadDeclaration,
   type DeclarationReporter,
   type ErrorSite,
-  MixinError,
-  type MixinIssue,
-  type MixinIssueCode,
-  type MixinLocation,
+  InmixError,
+  type InmixIssue,
+  type InmixIssueCode,
+  type InmixLocation,
   checked,
   fail,
   makeDeclarationReporter,

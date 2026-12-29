@@ -189,12 +189,12 @@ function makeMarkerReader(
       || node.optional
       || exists(node.typeArguments)
     ) {
-      return bad('Expected a direct call to a named mixin-js import.', input)
+      return bad('Expected a direct call to a named inmix import.', input)
     }
     const name = bindings.marker(unparen(node.callee))
     if (name === undefined) {
       return bad(
-        'Marker must resolve to a named import from mixin-js.',
+        'Marker must resolve to a named import from inmix.',
         node.callee,
       )
     }

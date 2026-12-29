@@ -14,6 +14,6 @@ public names; other source files are internal.
 Use the existing `#src/*` alias across directories and direct relative imports
 within a directory. Internal modules do not import the public entry. Source
 reading is host-supplied; the library does not load target files or execute
-Mixin declarations. The
-[architecture](../docs/plans/mixin-js-split/design/architecture.md) details the
+Inmix declarations. The
+[architecture](../docs/plans/inmix-split/design/architecture.md) details the
 module ownership and the preserved edit sequence.

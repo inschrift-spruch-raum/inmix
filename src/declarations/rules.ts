@@ -16,8 +16,8 @@ import { decodeBridge, decodeShadow, normalMethod } from './members.ts'
 import type {
   InjectorName,
   InjectorRule,
+  InmixDeclaration,
   MethodKey,
-  MixinDeclaration,
   Rule,
   RuleBase,
   Selector,
@@ -29,7 +29,7 @@ import type { DeclarationReader, DslValue } from './values.ts'
 function validateInjectTarget(
   reader: DeclarationReader,
   base: RuleBase,
-  config: { target: MixinDeclaration['target']; method: MethodKey | undefined },
+  config: { target: InmixDeclaration['target']; method: MethodKey | undefined },
 ): void {
   const { target, method } = config
 
@@ -95,7 +95,7 @@ function decodeInjector(
   tag: InjectorName,
   config: {
     base: RuleBase
-    target: MixinDeclaration['target']
+    target: InmixDeclaration['target']
     arg: DslValue
     slices: ReadonlyMap<string | undefined, SliceSpec>
   },
@@ -173,7 +173,7 @@ function readRuleDecorators(
   const [behavior] = rules
   if (behavior === undefined || rules.length !== SINGLE_ENTRY) {
     return reader.bad(
-      'Each Mixin member needs exactly one behavior decorator.',
+      'Each Inmix member needs exactly one behavior decorator.',
       member,
     )
   }
@@ -213,14 +213,14 @@ function readRuleDecorators(
 function decodeRule(
   reader: DeclarationReader,
   member: Node,
-  target: MixinDeclaration['target'],
+  target: InmixDeclaration['target'],
 ): Rule {
   if ((!methodMember(member) && !fieldMember(member)) || member.computed) {
-    return reader.bad('Expected a non-computed Mixin rule member.', member)
+    return reader.bad('Expected a non-computed Inmix rule member.', member)
   }
   const name = namedKey(member.key)
   if (name === undefined) {
-    return reader.bad('Unusable Mixin rule member name.', member.key)
+    return reader.bad('Unusable Inmix rule member name.', member.key)
   }
   const base = { name, static: member.static, position: range(member) }
   const { tag, arg, slices, markerPosition } = readRuleDecorators(
@@ -259,7 +259,7 @@ function decodeRule(
       return decodeBridge(reader, base, { member, tag, arg })
     }
     default: {
-      return reader.bad(`Unsupported Mixin marker ${tag}.`, markerPosition)
+      return reader.bad(`Unsupported Inmix marker ${tag}.`, markerPosition)
     }
   }
 }

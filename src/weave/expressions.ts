@@ -33,7 +33,7 @@ import { namedKey, runtimeExpression } from '#src/ast/syntax'
 import type { Site } from '#src/ast/traversal'
 import type {
   InjectorRule,
-  MixinDeclaration,
+  InmixDeclaration,
   PreparedHandler,
 } from '#src/declarations/model'
 import { fail } from '#src/diagnostics'
@@ -243,12 +243,12 @@ function planExpression(
   config: {
     selected: Selected
     prepared: PreparedHandler
-    mixin: MixinDeclaration
+    inmix: InmixDeclaration
     rule: InjectorRule
     members: MemberBindings
   },
 ): void {
-  const { selected, prepared, mixin, rule, members } = config
+  const { selected, prepared, inmix, rule, members } = config
 
   const { anchor, error } = selected
   if (prepared.fn.async || fn.method?.kind === 'constructor') {
@@ -258,7 +258,7 @@ function planExpression(
     })
   }
   const lookup: HostLookup = (name) => plan.index.lookup(name, anchor.site)
-  const options = { mixin, rule, members, imports: plan.imports, lookup, error }
+  const options = { inmix, rule, members, imports: plan.imports, lookup, error }
   const handler = migrateHandler(prepared, options)
   if (anchor.kind === 'LOCAL' || anchor.kind === 'CONSTANT') {
     expressionEdit(plan, anchor.site, {

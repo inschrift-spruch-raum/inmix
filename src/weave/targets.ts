@@ -25,12 +25,12 @@ import type { Site } from '#src/ast/traversal'
 import { visitSite, walk } from '#src/ast/traversal'
 import type {
   InjectorRule,
+  InmixDeclaration,
   MethodKey,
-  MixinDeclaration,
   PreparedHandler,
   Selector,
 } from '#src/declarations/model'
-import type { ErrorSite, MixinLocation } from '#src/diagnostics'
+import type { ErrorSite, InmixLocation } from '#src/diagnostics'
 import { fail } from '#src/diagnostics'
 
 import type { LocalBinding, Position, TargetIndex } from './target-index.ts'
@@ -214,26 +214,26 @@ function planFunction(
 
 function getTargetClass(
   plan: TargetCatalog,
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
 ): TargetClass | undefined {
-  const classes = moduleClasses(plan.index, mixin.target.name)
+  const classes = moduleClasses(plan.index, inmix.target.name)
   const [node] = classes
   if (classes.length > SINGLE_ENTRY) {
     fail(
       {
         phase: 'weave',
-        source: mixin.source,
+        source: inmix.source,
         ...(():
           | { details?: never }
-          | { details: { target: MixinLocation } } => {
+          | { details: { target: InmixLocation } } => {
           if (node === undefined) {
             return {}
           }
-          return { details: { target: targetLocation(mixin.module, node) } }
+          return { details: { target: targetLocation(inmix.module, node) } }
         })(),
       },
       'TARGET',
-      { message: `More than one target class named ${mixin.target.name}.` },
+      { message: `More than one target class named ${inmix.target.name}.` },
     )
   }
   if (node === undefined) {
@@ -275,25 +275,25 @@ function singleMember(
 
 function injectionTarget(
   plan: TargetCatalog,
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   config: { rule: InjectorRule; owner: TargetClass | undefined },
 ): TargetFunction | undefined {
   const { rule, owner } = config
 
-  const error = ruleSite(mixin, rule, { target: owner?.node })
-  if (mixin.target.kind === 'class') {
+  const error = ruleSite(inmix, rule, { target: owner?.node })
+  if (inmix.target.kind === 'class') {
     if (owner === undefined || rule.method === undefined) {
       return undefined
     }
     return singleMember(plan, owner, { key: rule.method, error })
   }
-  const matches = moduleFunctions(plan.index, mixin.target.name)
+  const matches = moduleFunctions(plan.index, inmix.target.name)
   if (matches.length > SINGLE_ENTRY) {
     fail(error, 'TARGET', {
-      message: `Ambiguous target function ${mixin.target.name}.`,
+      message: `Ambiguous target function ${inmix.target.name}.`,
       at: undefined,
       details: {
-        related: matches.map((item) => targetLocation(mixin.module, item)),
+        related: matches.map((item) => targetLocation(inmix.module, item)),
       },
     })
   }

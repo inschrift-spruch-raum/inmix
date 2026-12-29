@@ -3,7 +3,7 @@ import type { Node, Range } from 'oxc-transformer'
 import { FIRST_INDEX, SINGLE_ENTRY } from '#src/ast/syntax'
 import type {
   InjectorRule,
-  MixinDeclaration,
+  InmixDeclaration,
   Selector,
   SliceSpec,
 } from '#src/declarations/model'
@@ -25,7 +25,7 @@ interface Search {
   readonly index: TargetIndex
   readonly fn: TargetFunction
   readonly rule: InjectorRule
-  readonly mixin: MixinDeclaration
+  readonly inmix: InmixDeclaration
 }
 
 function withOrdinal(
@@ -76,7 +76,7 @@ function resolveBoundary(
       return Infinity
     })()
   }
-  const site = ruleSite(search.mixin, search.rule, {
+  const site = ruleSite(search.inmix, search.rule, {
     target: search.fn.node.body,
     selection: selecting,
     slice,
@@ -119,7 +119,7 @@ function limitsFor(
   })
   if (start > end) {
     fail(
-      ruleSite(search.mixin, search.rule, {
+      ruleSite(search.inmix, search.rule, {
         target: search.fn.node.body,
         selection: selector,
         slice,
@@ -134,7 +134,7 @@ function limitsFor(
 }
 
 function matchCount(
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   rule: InjectorRule,
   config: { count: number; target?: Range | undefined },
 ): void {
@@ -151,7 +151,7 @@ function matchCount(
     || (rule.expect !== undefined && count !== rule.expect)
   ) {
     fail(
-      ruleSite(mixin, rule, {
+      ruleSite(inmix, rule, {
         target,
         selection: selector,
         slice: ((): SliceSpec | undefined => {
@@ -181,7 +181,7 @@ function matchCount(
 }
 
 function selectPoints(search: Search): Selected[] {
-  const { fn, rule, mixin, index } = search
+  const { fn, rule, inmix, index } = search
   const cache = new Map<SliceSpec, SliceLimits>()
   const selected: Selected[] = []
   const seen = new Map<PointKind, Set<Node>>()
@@ -201,7 +201,7 @@ function selectPoints(search: Search): Selected[] {
     const picked = withOrdinal(
       all,
       selector,
-      ruleSite(mixin, rule, {
+      ruleSite(inmix, rule, {
         target: fn.node.body,
         selection: selector,
         slice,
@@ -209,7 +209,7 @@ function selectPoints(search: Search): Selected[] {
     )
     const seenKind = seen.get(selector.kind) ?? new Set<Node>()
     for (const anchor of picked) {
-      const error = ruleSite(mixin, rule, {
+      const error = ruleSite(inmix, rule, {
         target: anchor.site.node,
         selection: selector,
         slice,
@@ -226,7 +226,7 @@ function selectPoints(search: Search): Selected[] {
     }
     seen.set(selector.kind, seenKind)
   }
-  matchCount(mixin, rule, { count: selected.length, target: fn.node })
+  matchCount(inmix, rule, { count: selected.length, target: fn.node })
   return selected
 }
 

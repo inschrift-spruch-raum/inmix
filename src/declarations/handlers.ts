@@ -16,8 +16,8 @@ import {
 } from './handler-syntax.ts'
 import { normalMethod } from './members.ts'
 import type {
+  InmixDeclaration,
   MemberUse,
-  MixinDeclaration,
   PreparedHandler,
   Rule,
   Signal,
@@ -51,7 +51,7 @@ function prepareReference(site: Site, ctx: HandlerScan): void {
   ) {
     return
   }
-  const { rule, fn, reader, bindings, mixin, output } = ctx
+  const { rule, fn, reader, bindings, inmix, output } = ctx
   const marker = bindings.marker(node)
   if (marker === 'Return') {
     const signal = directSignal(reader, rule, { fn, site })
@@ -88,7 +88,7 @@ function prepareReference(site: Site, ctx: HandlerScan): void {
   }
   if (
     symbol !== undefined
-    || (!DEFAULT_GLOBALS.has(node.name) && !mixin.globals.has(node.name))
+    || (!DEFAULT_GLOBALS.has(node.name) && !inmix.globals.has(node.name))
   ) {
     fail(ctx.site, 'BINDING', {
       message: `Undeclared runtime reference ${node.name}.`,
@@ -102,7 +102,7 @@ interface HandlerScan {
   readonly site: ErrorSite
   readonly reader: DeclarationReporter
   readonly fn: BodyFunction
-  readonly mixin: MixinDeclaration
+  readonly inmix: InmixDeclaration
   readonly rule: Rule
   readonly bindings: BindingsSnapshot
   readonly output: {
@@ -115,7 +115,7 @@ interface HandlerScan {
 
 function scanHandlerSite(loc: Site, ctx: HandlerScan): void {
   const { node } = loc
-  validateHandlerSyntax(ctx.reader, ctx.mixin, {
+  validateHandlerSyntax(ctx.reader, ctx.inmix, {
     fn: ctx.fn,
     site: loc,
     bindings: ctx.bindings,
@@ -136,11 +136,11 @@ function scanHandlerSite(loc: Site, ctx: HandlerScan): void {
   })()
   if (name === undefined) {
     return ctx.reader.bad(
-      'Computed access on the Mixin receiver is not supported.',
+      'Computed access on the Inmix receiver is not supported.',
       node,
     )
   }
-  const member = ctx.mixin.rules.find(
+  const member = ctx.inmix.rules.find(
     (candidate) =>
       candidate.name === name
       && candidate.static === ctx.rule.static
@@ -156,14 +156,14 @@ function scanHandlerSite(loc: Site, ctx: HandlerScan): void {
 }
 
 function scanHandler(
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   rule: Rule,
   config: { member: Node; bindings: BindingsSnapshot },
 ): PreparedHandler {
   const { member, bindings } = config
 
   const site: ErrorSite = {
-    source: { ...mixin.source, range: rule.position },
+    source: { ...inmix.source, range: rule.position },
     phase: 'load',
     details: { rule: rule.tag },
   }
@@ -175,7 +175,7 @@ function scanHandler(
     members: new Map(),
     signals: new Map(),
   }
-  const ctx = { site, reader, fn, mixin, rule, bindings, output }
+  const ctx = { site, reader, fn, inmix, rule, bindings, output }
   walk(fn, (loc) => {
     scanHandlerSite(loc, ctx)
   })

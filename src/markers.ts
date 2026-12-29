@@ -1,10 +1,10 @@
-interface MixinTargetOptions {
+interface InmixTargetOptions {
   readonly module: string
   readonly priority?: number
   readonly globals?: readonly string[]
 }
 
-type MixinOptions = MixinTargetOptions
+type InmixOptions = InmixTargetOptions
   & (
     | { readonly class: string; readonly function?: never }
     | { readonly function: string; readonly class?: never }
@@ -177,12 +177,12 @@ interface ReturnMarker {
 
 function compileTimeOnly(): never {
   throw new TypeError(
-    'Mixin markers are static declarations; pass their source text to loadMixins or createMixinPlugin instead of importing the declaration at runtime.',
+    'Inmix markers are static declarations; pass their source text to loadInmixes or createInmixPlugin instead of importing the declaration at runtime.',
   )
 }
 
 /** Identify a target module and a named class or function in it. */
-const Mixin: (options: MixinOptions) => ClassMarker = compileTimeOnly
+const Inmix: (options: InmixOptions) => ClassMarker = compileTimeOnly
 
 /** Locate an injection point in the original target source. */
 const At: AtMarker = compileTimeOnly
@@ -213,7 +213,7 @@ const ModifyVariable: (options: ModifyVariableOptions) => MethodMarker =
 const ModifyConstant: (options: ModifyConstantOptions) => MethodMarker =
   compileTimeOnly
 
-/** Bind a Mixin placeholder to a real target member. */
+/** Bind a Inmix placeholder to a real target member. */
 const Shadow: ShadowMarker = compileTimeOnly
 
 /** Move a helper method into a fresh true private target member. */
@@ -231,7 +231,7 @@ const Invoker: (options: InvokerOptions) => MethodMarker = compileTimeOnly
 /** In an Inject handler, directly return this marker to end the target path. */
 const Return: ReturnMarker = compileTimeOnly
 
-const MARKER_MODULE = 'mixin-js'
+const MARKER_MODULE = 'inmix'
 
 export {
   Accessor,
@@ -251,8 +251,8 @@ export {
   MARKER_MODULE,
   type MethodSelector,
   type MethodTarget,
-  Mixin,
-  type MixinOptions,
+  Inmix,
+  type InmixOptions,
   ModifyArg,
   type ModifyArgOptions,
   ModifyArgs,

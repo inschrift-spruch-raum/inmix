@@ -1,22 +1,22 @@
 import type { PluginInput, Program } from 'oxc-transformer'
 
 import { EMPTY_COUNT } from '#src/ast/syntax'
-import type { MixinDeclaration } from '#src/declarations/model'
-import { MixinError, checked, fail } from '#src/diagnostics'
-import type { MixinIssue } from '#src/diagnostics'
+import type { InmixDeclaration } from '#src/declarations/model'
+import { InmixError, checked, fail } from '#src/diagnostics'
+import type { InmixIssue } from '#src/diagnostics'
 
 import { applyPlan, makeExpressionPlan } from './edit-plan.ts'
 import type { ModulePlan } from './edit-plan.ts'
 import { makeFreshNames, makeImportPlan } from './imports.ts'
-import { planMixin } from './rules.ts'
+import { planInmix } from './rules.ts'
 import { makeTargetIndex, targetLocation } from './target-index.ts'
 
 function weave(
   input: PluginInput,
-  mixins: readonly MixinDeclaration[],
+  inmixes: readonly InmixDeclaration[],
 ): Program {
-  const [firstMixin] = mixins
-  if (firstMixin === undefined) {
+  const [firstInmix] = inmixes
+  if (firstInmix === undefined) {
     return input.program
   }
   if (
@@ -26,19 +26,19 @@ function weave(
     fail(
       {
         phase: 'weave',
-        source: firstMixin.source,
+        source: firstInmix.source,
         details: { target: targetLocation(input.filename) },
       },
       'UNSUPPORTED',
-      { message: 'Mixin targets must be JavaScript or TypeScript ESM.' },
+      { message: 'Inmix targets must be JavaScript or TypeScript ESM.' },
     )
   }
   const program = structuredClone(input.program)
   const index = makeTargetIndex(program, input.semantic)
   const names = makeFreshNames()
   names.reserve(program)
-  for (const mixin of mixins) {
-    for (const rule of mixin.rules) {
+  for (const inmix of inmixes) {
+    for (const rule of inmix.rules) {
       if (rule.handler !== undefined) {
         names.reserve(rule.handler.fn)
       }
@@ -53,14 +53,14 @@ function weave(
     classes: new Map(),
     overwrites: new Map(),
   }
-  const issues: MixinIssue[] = []
-  for (const mixin of mixins) {
+  const issues: InmixIssue[] = []
+  for (const inmix of inmixes) {
     checked(issues, () => {
-      planMixin(plan, mixin, issues)
+      planInmix(plan, inmix, issues)
     })
   }
   if (issues.length > EMPTY_COUNT) {
-    throw new MixinError(issues)
+    throw new InmixError(issues)
   }
   applyPlan(plan)
   return program

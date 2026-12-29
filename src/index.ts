@@ -1,9 +1,9 @@
-/** Static Mixin declarations and an Oxc source-weaving plugin. @module mixin-js */
+/** Static Inmix declarations and an Oxc source-weaving plugin. @module inmix */
 export {
-  MixinError,
-  type MixinIssue,
-  type MixinIssueCode,
-  type MixinLocation,
+  InmixError,
+  type InmixIssue,
+  type InmixIssueCode,
+  type InmixLocation,
 } from './diagnostics.ts'
 export {
   Accessor,
@@ -22,8 +22,8 @@ export {
   type LocalPointOptions,
   type MethodSelector,
   type MethodTarget,
-  Mixin,
-  type MixinOptions,
+  Inmix,
+  type InmixOptions,
   ModifyArg,
   type ModifyArgOptions,
   ModifyArgs,
@@ -50,10 +50,10 @@ export {
 } from './markers.ts'
 export {
   type LoadOptions,
-  type LoadedMixins,
-  type MixinSource,
+  type LoadedInmixes,
+  type InmixSource,
   type PluginOptions,
   type SourceReader,
-  createMixinPlugin,
-  loadMixins,
+  createInmixPlugin,
+  loadInmixes,
 } from './plugin.ts'

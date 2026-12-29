@@ -7,13 +7,13 @@ import { ESTREE_NULL, isClass, isFunction } from '#src/ast/syntax'
 import type { Site } from '#src/ast/traversal'
 import { enclosingFunction, walk } from '#src/ast/traversal'
 import type {
-  MixinDeclaration,
+  InmixDeclaration,
   Rule,
   Selector,
   SliceSpec,
 } from '#src/declarations/model'
 import { range } from '#src/diagnostics'
-import type { ErrorSite, MixinLocation } from '#src/diagnostics'
+import type { ErrorSite, InmixLocation } from '#src/diagnostics'
 
 type BindingKind = 'param' | 'catch' | 'var' | 'let' | 'const' | 'other'
 
@@ -275,7 +275,7 @@ interface Position {
   readonly slot?: number
 }
 
-function targetLocation(id: string, node?: Range): MixinLocation {
+function targetLocation(id: string, node?: Range): InmixLocation {
   if (node === undefined) {
     return { id }
   }
@@ -283,7 +283,7 @@ function targetLocation(id: string, node?: Range): MixinLocation {
 }
 
 function ruleSite(
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   rule: Rule,
   config: {
     target?: Range | undefined
@@ -295,10 +295,10 @@ function ruleSite(
 
   return {
     phase: 'weave',
-    source: { ...mixin.source, range: rule.position },
+    source: { ...inmix.source, range: rule.position },
     details: {
       rule: rule.tag,
-      target: targetLocation(mixin.module, target),
+      target: targetLocation(inmix.module, target),
       ...(() => {
         if (selection?.id === undefined) {
           return {}

@@ -12,7 +12,7 @@ import {
 import type { Site } from '#src/ast/traversal'
 import type { DeclarationReporter } from '#src/diagnostics'
 
-import type { MixinDeclaration, Rule, Signal } from './model.ts'
+import type { InmixDeclaration, Rule, Signal } from './model.ts'
 
 function directSignal(
   reader: DeclarationReporter,
@@ -130,7 +130,7 @@ const UNSUPPORTED_HANDLER_NODES = new Set<Node['type']>([
 
 function validateHandlerSyntax(
   reader: DeclarationReporter,
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   config: { fn: BodyFunction; site: Site; bindings: BindingsSnapshot },
 ): void {
   const { fn, site, bindings } = config
@@ -155,7 +155,7 @@ function validateHandlerSyntax(
     return
   }
   if (node.type === 'ThisExpression') {
-    if (mixin.target.kind === 'function' && usesHandlerReceiver(site, fn)) {
+    if (inmix.target.kind === 'function' && usesHandlerReceiver(site, fn)) {
       reader.bad('A function-target handler has no receiver.', node)
     }
     return
@@ -178,7 +178,7 @@ function validateHandlerSyntax(
       || !usesHandlerReceiver(site, fn)
     ) {
       reader.bad(
-        'A private Mixin name may only be used on the handler receiver.',
+        'A private Inmix name may only be used on the handler receiver.',
         node,
       )
     }

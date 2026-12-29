@@ -4,7 +4,7 @@ const results = document.querySelector('#results')
 const targetCode = document.querySelector('#target-code')
 const wovenCode = document.querySelector('#woven-code')
 
-const ruleId = 'rules/counter.mixin.ts'
+const ruleId = 'rules/counter.inmix.ts'
 const targetId = 'game/counter.ts'
 
 async function read(url, signal) {
@@ -37,10 +37,10 @@ async function compileAndRun() {
     }
 
     // Load Oxc only after checking that the page can use threaded WebAssembly.
-    const { createMixinPlugin } = await import('mixin-js')
+    const { createInmixPlugin } = await import('inmix')
     const { oxc_transform_typescript, transform } = await import('oxc-transformer')
     const url = new URL(ruleId, document.baseURI)
-    const plugin = await createMixinPlugin({ sources: [{ id: ruleId, url }], read })
+    const plugin = await createInmixPlugin({ sources: [{ id: ruleId, url }], read })
     const source = await read(new URL(targetId, document.baseURI))
 
     async function compile(plugins) {

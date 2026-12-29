@@ -1,8 +1,8 @@
 {
-  "name": "mixin-js",
-  "description": "Declarative Mixin weaving for JavaScript and TypeScript with oxc-transformer",
+  "name": "inmix",
+  "description": "Declarative Inmix weaving for JavaScript and TypeScript with oxc-transformer",
   "keywords": [
-    "mixin",
+    "inmix",
     "decorators",
     "oxc-transformer",
     "typescript"
@@ -14,7 +14,7 @@
   },
   "type": "module",
   "packageManager": "pnpm@11.7.0",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "imports": {
     "#src/*": "./src/*.ts"
   },

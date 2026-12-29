@@ -6,7 +6,7 @@ import type { BodyFunction } from '#src/ast/syntax'
 import type { Site } from '#src/ast/traversal'
 import { isReferenceSite, replaceAt, walk } from '#src/ast/traversal'
 import type {
-  MixinDeclaration,
+  InmixDeclaration,
   PreparedHandler,
   Rule,
 } from '#src/declarations/model'
@@ -31,9 +31,9 @@ function memberKey(isStatic: boolean, name: string): string {
   return `${isStatic}:${name}`
 }
 
-function readHandler(mixin: MixinDeclaration, rule: Rule): PreparedHandler {
+function readHandler(inmix: InmixDeclaration, rule: Rule): PreparedHandler {
   if (rule.handler === undefined) {
-    fail(ruleSite(mixin, rule), 'DECLARATION', {
+    fail(ruleSite(inmix, rule), 'DECLARATION', {
       message: 'Missing prepared rule handler.',
     })
   }
@@ -62,7 +62,7 @@ function requireGlobal(
 }
 
 interface Migration {
-  readonly mixin: MixinDeclaration
+  readonly inmix: InmixDeclaration
   readonly rule: Rule
   readonly error: ErrorSite
   readonly lookup: HostLookup
@@ -159,7 +159,7 @@ function migrateHandler(
   for (const [id, imported] of handler.imported) {
     aliases.set(
       id,
-      options.imports.alias(imported, options.mixin, options.error),
+      options.imports.alias(imported, options.inmix, options.error),
     )
   }
   const fn = structuredClone(handler.fn)
@@ -211,16 +211,16 @@ function originalField(
 
 function bindClassMembers(
   plan: TargetCatalog & { readonly names: FreshNames },
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   owner: TargetClass | undefined,
 ): MemberBindings {
   const members = new Map<string, MemberBinding>()
-  for (const rule of mixin.rules) {
+  for (const rule of inmix.rules) {
     if (!(rule.tag !== 'Shadow' && rule.tag !== 'Unique')) {
-      const error = ruleSite(mixin, rule, { target: owner?.node })
+      const error = ruleSite(inmix, rule, { target: owner?.node })
       if (owner === undefined) {
         fail(error, 'TARGET', {
-          message: `Missing class ${mixin.target.name} for ${rule.tag}.`,
+          message: `Missing class ${inmix.target.name} for ${rule.tag}.`,
         })
       }
       const key = memberKey(rule.static, rule.name)

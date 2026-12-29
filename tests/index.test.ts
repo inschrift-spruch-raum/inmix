@@ -1,20 +1,20 @@
 import { oxc_transform_typescript, transform } from 'oxc-transformer'
 import { describe, expect, it } from 'vitest'
 
-import { createMixinPlugin, loadMixins } from '#src/index'
+import { createInmixPlugin, loadInmixes } from '#src/index'
 
 const TEST_TIMEOUT = 10_000
 
 async function testReturnsFromATargetMethod(): Promise<void> {
   expect.hasAssertions()
-  const loaded = await loadMixins([
+  const loaded = await loadInmixes([
     {
-      id: 'rules/counter.mixin.ts',
+      id: 'rules/counter.inmix.ts',
       code: `
-      import { Mixin, Inject, At, Shadow, Return as finish } from 'mixin-js'
-      import type { InjectionContext, ReturnSignal } from 'mixin-js'
-      @Mixin({ module: 'game/counter.js', class: 'Counter' })
-      class CounterMixin {
+      import { Inmix, Inject, At, Shadow, Return as finish } from 'inmix'
+      import type { InjectionContext, ReturnSignal } from 'inmix'
+      @Inmix({ module: 'game/counter.js', class: 'Counter' })
+      class CounterInmix {
         @Shadow({ target: '#count', kind: 'field' })
         count!: number
         @Inject({ method: 'tick', at: At('HEAD') })
@@ -34,7 +34,7 @@ async function testReturnsFromATargetMethod(): Promise<void> {
     }
     export const results = [new Counter().tick(0), new Counter().tick(2)]
   `,
-    { sourceType: 'module', plugins: [createMixinPlugin(loaded)] },
+    { sourceType: 'module', plugins: [createInmixPlugin(loaded)] },
   )
   expect(transformed.errors).toStrictEqual([])
   expect(loaded.targetModules).toStrictEqual(['game/counter.js'])
@@ -48,14 +48,14 @@ async function testReturnsFromATargetMethod(): Promise<void> {
 
 async function testRewritesArgumentsThroughTheShortcut(): Promise<void> {
   expect.hasAssertions()
-  const plugin = await createMixinPlugin({
+  const plugin = await createInmixPlugin({
     sources: [
       {
         id: 'rules/engine.ts',
         code: `
-    import { At, Mixin, ModifyArgs } from 'mixin-js'
-    @Mixin({ module: 'game/engine.ts', class: 'Engine' })
-    class EngineMixin {
+    import { At, Inmix, ModifyArgs } from 'inmix'
+    @Inmix({ module: 'game/engine.ts', class: 'Engine' })
+    class EngineInmix {
       @ModifyArgs({ method: 'run', at: At('INVOKE', { callee: { receiver: 'this', member: 'send' } }) })
       adjust(args: readonly number[]) { return args.map((value) => value + 1) }
     }
@@ -94,7 +94,7 @@ async function testRewritesArgumentsThroughTheShortcut(): Promise<void> {
   })
 }
 
-describe('mixin-js', () => {
+describe('inmix', () => {
   it(
     'weaves a typed return signal and a private field binding into a JavaScript method',
     { timeout: TEST_TIMEOUT },

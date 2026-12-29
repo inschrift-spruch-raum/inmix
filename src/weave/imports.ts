@@ -18,7 +18,7 @@ import {
 } from '#src/ast/syntax'
 import { walk } from '#src/ast/traversal'
 import { hasControlCharacter } from '#src/declarations/model'
-import type { MixinDeclaration } from '#src/declarations/model'
+import type { InmixDeclaration } from '#src/declarations/model'
 import { fail, range } from '#src/diagnostics'
 import type { ErrorSite } from '#src/diagnostics'
 
@@ -40,10 +40,10 @@ function makeFreshNames(): FreshNames {
     })
   }
   function next(hint: string): string {
-    let name = `__mixin_${hint}_${stateNext}`
+    let name = `__inmix_${hint}_${stateNext}`
     stateNext += NEXT
     while (stateUsed.has(name)) {
-      name = `__mixin_${hint}_${stateNext}`
+      name = `__inmix_${hint}_${stateNext}`
       stateNext += NEXT
     }
     stateUsed.add(name)
@@ -160,7 +160,7 @@ interface ImportPlan {
   readonly additions: readonly ImportDeclaration[]
   readonly alias: (
     imported: ValueImport,
-    mixin: MixinDeclaration,
+    inmix: InmixDeclaration,
     site: ErrorSite,
   ) => string
 }
@@ -171,7 +171,7 @@ function makeImportPlan(names: FreshNames): ImportPlan {
   const stateNames = names
   function alias(
     imported: ValueImport,
-    mixin: MixinDeclaration,
+    inmix: InmixDeclaration,
     site: ErrorSite,
   ): string {
     const { declaration: from, name, kind } = imported
@@ -181,8 +181,8 @@ function makeImportPlan(names: FreshNames): ImportPlan {
         at: from,
       })
     }
-    const specifier = rebaseImport(from.source.value, mixin.source.id, {
-      target: mixin.module,
+    const specifier = rebaseImport(from.source.value, inmix.source.id, {
+      target: inmix.module,
       site: { ...site, source: { ...site.source, range: range(from.source) } },
     })
     const key = JSON.stringify([specifier, kind, name])

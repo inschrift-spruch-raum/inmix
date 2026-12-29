@@ -10,7 +10,7 @@ import {
   self,
   spread,
 } from '#src/ast/factory'
-import type { MemberRule, MixinDeclaration } from '#src/declarations/model'
+import type { InmixDeclaration, MemberRule } from '#src/declarations/model'
 import { fail } from '#src/diagnostics'
 import type { ErrorSite } from '#src/diagnostics'
 
@@ -55,7 +55,7 @@ function checkNewBridge(
 
 function planBridge(
   plan: ModulePlan,
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   config: {
     rule:
       | Extract<MemberRule, { tag: 'Accessor' }>
@@ -67,7 +67,7 @@ function planBridge(
   const { rule, owner, error } = config
 
   checkNewBridge(owner, rule, error)
-  const fn = structuredClone(readHandler(mixin, rule).fn)
+  const fn = structuredClone(readHandler(inmix, rule).fn)
   const [param] = fn.params
   if (rule.tag === 'Accessor') {
     const { field, mode } = rule
@@ -84,7 +84,7 @@ function planBridge(
           message: `Field ${field} is readonly.`,
           at: undefined,
           details: {
-            target: targetLocation(mixin.module, original),
+            target: targetLocation(inmix.module, original),
           },
         })
       }
@@ -120,7 +120,7 @@ function planBridge(
 
 function planOverwrite(
   plan: ModulePlan,
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   config: {
     rule: MemberRule & { tag: 'Overwrite' }
     owner: TargetClass
@@ -144,7 +144,7 @@ function planOverwrite(
       'Overwrite cannot share a target body with another overwrite or injection.',
     )
   }
-  const handler = readHandler(mixin, rule)
+  const handler = readHandler(inmix, rule)
   checkFunction(fn, plan.index.snapshot, error)
   const { params } = fn.node
   if (
@@ -178,7 +178,7 @@ function planOverwrite(
     return found
   }
   const replacement = migrateHandler(handler, {
-    mixin,
+    inmix,
     rule,
     members,
     error,
@@ -191,7 +191,7 @@ function planOverwrite(
 
 function planMember(
   plan: ModulePlan,
-  mixin: MixinDeclaration,
+  inmix: InmixDeclaration,
   config: {
     rule: MemberRule
     owner: TargetClass | undefined
@@ -203,15 +203,15 @@ function planMember(
   if (rule.tag === 'Shadow') {
     return
   }
-  const error = ruleSite(mixin, rule, { target: owner?.node })
+  const error = ruleSite(inmix, rule, { target: owner?.node })
   if (owner === undefined) {
     return fail(error, 'TARGET', {
-      message: `Missing class ${mixin.target.name} for ${rule.tag}.`,
+      message: `Missing class ${inmix.target.name} for ${rule.tag}.`,
     })
   }
   switch (rule.tag) {
     case 'Overwrite': {
-      planOverwrite(plan, mixin, {
+      planOverwrite(plan, inmix, {
         rule: { ...rule, tag: 'Overwrite' },
         owner,
         members,
@@ -220,11 +220,11 @@ function planMember(
       return
     }
     case 'Accessor': {
-      planBridge(plan, mixin, { rule, owner, error })
+      planBridge(plan, inmix, { rule, owner, error })
       return
     }
     case 'Invoker': {
-      planBridge(plan, mixin, {
+      planBridge(plan, inmix, {
         rule: { ...rule, tag: 'Invoker' },
         owner,
         error,
@@ -238,7 +238,7 @@ function planMember(
           message: 'Missing Unique private binding.',
         })
       }
-      const handler = readHandler(mixin, rule)
+      const handler = readHandler(inmix, rule)
       if (handler.fn.generator) {
         return fail(error, 'UNSUPPORTED', {
           message: 'Unique does not support generators.',
@@ -247,7 +247,7 @@ function planMember(
       const lookup: HostLookup = (name) =>
         plan.index.lookup(name, plan.index.site(owner.node))
       const migrated = migrateHandler(handler, {
-        mixin,
+        inmix,
         rule,
         members,
         error,

@@ -30,7 +30,7 @@ import {
 import { EMPTY_COUNT, ESTREE_NULL } from '#src/ast/syntax'
 import type {
   InjectorRule,
-  MixinDeclaration,
+  InmixDeclaration,
   PreparedHandler,
 } from '#src/declarations/model'
 import { fail } from '#src/diagnostics'
@@ -198,12 +198,12 @@ function planCallback(
   config: {
     selected: Selected
     handler: PreparedHandler
-    mixin: MixinDeclaration
+    inmix: InmixDeclaration
     rule: InjectorRule
     members: MemberBindings
   },
 ): void {
-  const { selected, handler, mixin, rule, members } = config
+  const { selected, handler, inmix, rule, members } = config
 
   const { anchor, selector, error } = selected
   if (fn.method?.kind === 'constructor' && anchor.kind !== 'HEAD') {
@@ -230,7 +230,7 @@ function planCallback(
   fn.entryArgs = args
   const body = callbackBody(plan, point, {
     handler,
-    options: { mixin, rule, error, lookup, members, imports: plan.imports },
+    options: { inmix, rule, error, lookup, members, imports: plan.imports },
     args,
     locals,
     pointId: selector.id,

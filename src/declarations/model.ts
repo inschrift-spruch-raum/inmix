@@ -8,7 +8,7 @@ import type {
 import type { ValueImport } from '#src/ast/semantics'
 import { IDENTIFIER_NAME } from '#src/ast/syntax'
 import type { BodyFunction } from '#src/ast/syntax'
-import type { MixinLocation } from '#src/diagnostics'
+import type { InmixLocation } from '#src/diagnostics'
 import type { CalleeSelector, ConstantValue, PointKind } from '#src/markers'
 
 const RESERVED = new Set([
@@ -202,8 +202,8 @@ function isInjector(rule: Rule): rule is InjectorRule {
   return 'selectors' in rule
 }
 
-interface MixinDeclaration {
-  readonly source: MixinLocation
+interface InmixDeclaration {
+  readonly source: InmixLocation
   readonly name: string
   readonly module: string
   readonly target: {
@@ -243,7 +243,7 @@ export {
   type MemberRule,
   type MemberUse,
   type MethodKey,
-  type MixinDeclaration,
+  type InmixDeclaration,
   POINTS,
   type PreparedHandler,
   type Rule,

@@ -1,12 +1,12 @@
 # Node.js and Web examples / Node.js 与 Web 示例
 
 Both examples weave the same [TypeScript counter](shared/game/counter.ts) with
-the same [Mixin rules](shared/rules/counter.mixin.ts). Node.js reads the files
+the same [Inmix rules](shared/rules/counter.inmix.ts). Node.js reads the files
 from disk; the browser fetches them from the local Vite server. The rule file is
 loaded as **text**, never imported at runtime.
 
 两个示例对同一份[计数器目标](shared/game/counter.ts)应用同一份
-[Mixin 声明](shared/rules/counter.mixin.ts)。Node.js 从磁盘读取，Web 从同源 Vite 服务器读取；声明文件始终作为**源码文本**加载，不在运行时导入。
+[Inmix 声明](shared/rules/counter.inmix.ts)。Node.js 从磁盘读取，Web 从同源 Vite 服务器读取；声明文件始终作为**源码文本**加载，不在运行时导入。
 
 ## Prepare / 准备
 
@@ -27,12 +27,12 @@ pnpm run build
 node examples/node/run.mjs
 ```
 
-[The Node.js entry](node/run.mjs) calls `loadMixins`, creates a plugin from the
+[The Node.js entry](node/run.mjs) calls `loadInmixes`, creates a plugin from the
 loaded set, then runs Oxc and imports the resulting ESM using a `data:` URL.
 Nothing is written back to the input files.
 
 [Node.js 入口](node/run.mjs)先显式调用
-`loadMixins`，再用加载结果创建插件，最后让 Oxc 织入并通过 `data:`
+`loadInmixes`，再用加载结果创建插件，最后让 Oxc 织入并通过 `data:`
 URL 执行 ESM 产物。不会写回任何输入文件。
 
 ## Web
@@ -43,13 +43,13 @@ pnpm dlx vite@8.4.6 --config examples/web/vite.config.mjs
 
 Open <http://127.0.0.1:5173/> and click **Compile and run**.
 [The browser entry](web/main.mjs) uses the async
-`createMixinPlugin({ sources, read })` overload, fetches text from the same
+`createInmixPlugin({ sources, read })` overload, fetches text from the same
 origin, and runs the generated JavaScript using a Blob URL. The page also
 displays the original TypeScript and the woven JavaScript.
 
 打开 <http://127.0.0.1:5173/>，点击 **Compile and
 run**。[浏览器入口](web/main.mjs)通过异步工厂
-`createMixinPlugin({ sources, read })` 同源读取文本，使用 Blob
+`createInmixPlugin({ sources, read })` 同源读取文本，使用 Blob
 URL 执行生成的 JavaScript。页面也会显示原始 TypeScript 和织入后的 JavaScript。
 
 To check the production build locally / 本地验证生产构建：
@@ -83,13 +83,13 @@ WASM and worker files.
 Each column runs both calls in order on a new counter initialized to `5`.
 `Shadow` binds `#count`, so the `HEAD` callback can return it without changing
 the counter for `tick(0)`. For `tick(2)`, `ModifyArg` doubles the argument
-before `add`; the original `+ 1` still applies. Both hosts run the Mixin plugin
+before `add`; the original `+ 1` still applies. Both hosts run the Inmix plugin
 **before** Oxc removes TypeScript types.
 
 每一列都从新的计数器 `5` 开始，按表的顺序执行两次调用。`Shadow` 绑定
 `#count`，让 `HEAD` 回调直接返回当前值：`tick(0)` 不再改变计数。`tick(2)`
 则在调用 `add` 前将参数加倍，原逻辑中的 `+ 1`
-仍会执行。两个宿主都先织入 Mixin，再由 Oxc 去掉 TypeScript 类型。
+仍会执行。两个宿主都先织入 Inmix，再由 Oxc 去掉 TypeScript 类型。
 
 Only run generated modules from trusted inputs. These examples execute the
 output; they are not a sandbox.
